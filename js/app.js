@@ -242,6 +242,19 @@
     if (f.onlyChanged) {
       pills.push({ kind: 'inc', dim: 'onlyChanged', val: '', text: '僅看制度異動' });
     }
+    if (f.changeDirection) {
+      var dirLabelMap = {
+        favorable: '異動方向：利多變寬',
+        strict: '異動方向：風險變嚴',
+        structural: '異動方向：改科目／無歷年'
+      };
+      pills.push({
+        kind: f.changeDirection === 'strict' ? 'exc' : 'inc',
+        dim: 'changeDirection',
+        val: f.changeDirection,
+        text: dirLabelMap[f.changeDirection] || f.changeDirection
+      });
+    }
     if (f.onlyNoExam) {
       pills.push({ kind: 'inc', dim: 'onlyNoExam', val: '', text: '僅看免到場／自由參加' });
     }
@@ -283,6 +296,7 @@
     if (dim === 'keyword') f.keyword = '';
     else if (dim === 'excludeKeyword') f.excludeKeyword = '';
     else if (dim === 'onlyChanged') f.onlyChanged = false;
+    else if (dim === 'changeDirection') f.changeDirection = '';
     else if (dim === 'onlyNoExam') f.onlyNoExam = false;
     else {
       var pair = getDimArrays(dim);
@@ -851,11 +865,14 @@
         ? '—'
         : ('邊際 ' + (item.finalMargin >= 0 ? '+' : '') + item.finalMargin);
 
+      var changeBadge = '';
       var changeBox = '';
       if (item.changeInfo.isChanged) {
+        var dirMeta = getChangeAlertMeta(item.changeInfo);
+        changeBadge = '<span class="change-dir-pill ' + dirMeta.cls + '">' + dirMeta.icon + ' ' + escapeHtml(dirMeta.shortLabel) + '</span>';
         var ul = item.changeInfo.reasons.map(function (r) { return '<li>' + escapeHtml(r) + '</li>'; }).join('');
-        changeBox = '<div class="change-alert ' + (item.changeInfo.isBlocking ? 'blocking' : '') + '">' +
-          '<strong>' + (item.changeInfo.isBlocking ? '⚠️ 制度異動／無法直接套用舊分數：' : '⚠️ 制度變動提醒：') + '</strong>' +
+        changeBox = '<div class="change-alert ' + dirMeta.cls + '">' +
+          '<strong>' + dirMeta.icon + ' ' + escapeHtml(dirMeta.title) + '：</strong>' +
           '<ul>' + ul + '</ul></div>';
       }
 
@@ -873,6 +890,7 @@
             '<div class="dept-title-wrap">' +
               '<div class="dept-badges">' +
                 '<span class="tier-badge ' + item.tier + '">' + item.tierMeta.icon + ' ' + escapeHtml(item.tierMeta.label) + '</span>' +
+                changeBadge +
                 '<span class="meta-pill">' + escapeHtml(d.public_private) + ' · ' + escapeHtml(d.region) + '</span>' +
                 '<span class="meta-pill">' + escapeHtml(d.study_group) + '</span>' +
                 (d.special_flag ? '<span class="meta-pill special">特殊組：' + escapeHtml(d.special_flag) + '</span>' : '') +
@@ -946,6 +964,76 @@
     }
   }
 
+  function getChangeAlertMeta(changeInfo) {
+    var dir = (changeInfo && changeInfo.direction) || (changeInfo && changeInfo.isBlocking ? 'structural' : 'neutral');
+    switch (dir) {
+      case 'favorable':
+        return { cls: 'favorable', icon: '↗', shortLabel: '利多變寬', title: '利多變寬提醒（保留落點供參考）' };
+      case 'strict':
+        return { cls: 'strict', icon: '↘', shortLabel: '風險變嚴', title: '風險變嚴提醒（門檻可能略升）' };
+      case 'mixed':
+        return { cls: 'mixed', icon: '⇄', shortLabel: '增減互見', title: '條件增減互見提醒' };
+      case 'structural':
+        return { cls: 'blocking structural', icon: '◇', shortLabel: '改科目／無歷年', title: '改科目／無歷年（無法直接套用舊分數）' };
+      default:
+        return { cls: 'neutral', icon: '△', shortLabel: '須核對簡章', title: '制度變動提醒（須核對簡章）' };
+    }
+  }
+
+  function renderChangeDirBar(filteredAll) {
+    var bar = el('changeDirBar');
+    if (!bar) return;
+    var activeDir = state.filters.changeDirection || '';
+    var show = state.activeTab === 'changed' || !!activeDir || !!state.filters.onlyChanged;
+    if (!show) {
+      bar.hidden = true;
+      bar.innerHTML = '';
+      return;
+    }
+
+    var cntAll = 0;
+    var cntFav = 0;
+    var cntStrict = 0;
+    var cntStruct = 0;
+    filteredAll.forEach(function (it) {
+      var ci = it.changeInfo;
+      if (!ci || !ci.isChanged) return;
+      cntAll += 1;
+      if (ci.isStructural) cntStruct += 1;
+      else {
+        if (ci.hasFavorable) cntFav += 1;
+        if (ci.hasStrict) cntStrict += 1;
+      }
+    });
+
+    var buttons = [
+      { key: '', cls: '', label: '全部異動', count: cntAll },
+      { key: 'favorable', cls: 'favorable', label: '↗ 利多變寬', count: cntFav },
+      { key: 'strict', cls: 'strict', label: '↘ 風險變嚴', count: cntStrict },
+      { key: 'structural', cls: 'structural', label: '◇ 改科目／無歷年', count: cntStruct }
+    ];
+
+    bar.hidden = false;
+    bar.innerHTML =
+      '<span class="change-dir-label">異動方向：</span>' +
+      buttons.map(function (b) {
+        var isAct = activeDir === b.key;
+        return '<button type="button" class="change-dir-btn ' + b.cls + (isAct ? ' is-active' : '') + '" data-change-dir="' + b.key + '" aria-pressed="' + (isAct ? 'true' : 'false') + '">' +
+          escapeHtml(b.label) + ' <span class="change-dir-count">' + b.count + '</span></button>';
+      }).join('');
+
+    bar.querySelectorAll('[data-change-dir]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var next = btn.getAttribute('data-change-dir') || '';
+        state.filters.changeDirection = (next === state.filters.changeDirection && next !== '') ? '' : next;
+        visibleLimit = PAGE_SIZE;
+        renderActiveFiltersBar();
+        Storage.saveState(state);
+        updateTabsAndResults(filteredAll);
+      });
+    });
+  }
+
   function updateTabsAndResults(filteredAll) {
     el('tierTabs').querySelectorAll('.tab-btn').forEach(function (btn) {
       var isAct = btn.getAttribute('data-tab') === state.activeTab;
@@ -953,7 +1041,17 @@
       btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
     });
 
+    renderChangeDirBar(filteredAll);
+
+    var activeDir = state.filters.changeDirection || '';
     var list = filteredAll.filter(function (item) {
+      if (activeDir) {
+        var ci = item.changeInfo;
+        if (!ci || !ci.isChanged) return false;
+        if (activeDir === 'structural' && !ci.isStructural) return false;
+        if (activeDir === 'favorable' && (ci.isStructural || !ci.hasFavorable)) return false;
+        if (activeDir === 'strict' && (ci.isStructural || !ci.hasStrict)) return false;
+      }
       switch (state.activeTab) {
         case 'dream': return item.tier === 'dream';
         case 'stable': return item.tier === 'stable';
@@ -1204,9 +1302,12 @@
     }).join(' → ');
 
     var changeHtml = '';
+    var printChangeBadge = '';
     if (item.changeInfo.isChanged) {
-      changeHtml = '<div class="print-inline-alert ' + (item.changeInfo.isBlocking ? 'blocking' : '') + '">' +
-        '<strong>' + (item.changeInfo.isBlocking ? '⚠️ 制度異動／無法直接套用舊分數：' : '⚠️ 116 制度變動提醒：') + '</strong>' +
+      var pDir = getChangeAlertMeta(item.changeInfo);
+      printChangeBadge = '<span class="change-dir-pill ' + pDir.cls + '">' + pDir.icon + ' ' + escapeHtml(pDir.shortLabel) + '</span>';
+      changeHtml = '<div class="print-inline-alert ' + pDir.cls + '">' +
+        '<strong>' + pDir.icon + ' ' + escapeHtml(pDir.title) + '：</strong>' +
         escapeHtml(item.changeInfo.reasons.join('；')) + '</div>';
     }
 
@@ -1302,6 +1403,7 @@
             '<div class="print-dept-heading">' +
               '<div class="print-dept-badges">' +
                 '<span class="tier-badge ' + item.tier + '">' + item.tierMeta.icon + ' ' + escapeHtml(item.tierMeta.label) + '</span>' +
+                printChangeBadge +
                 '<span class="meta-pill">' + escapeHtml(d.public_private) + ' · ' + escapeHtml(d.region) + '</span>' +
                 '<span class="meta-pill">' + escapeHtml(d.study_group) + '</span>' +
                 (d.special_flag ? '<span class="meta-pill special">特殊組：' + escapeHtml(d.special_flag) + '</span>' : '') +
@@ -1495,8 +1597,11 @@
 
     renderPercentileSummary();
     var filteredAll = lastEval.results.filter(matchesFilters);
-    renderStats(filteredAll);
-    updateTabsAndResults(filteredAll);
+    // 統計卡片與分頁數字先排除 changeDirection 篩選，避免切換「利多／風險／改科目」時主層級數字跳零
+    var baseFilters = Object.assign({}, state.filters, { changeDirection: '' });
+    var statsSource = lastEval.results.filter(function (it) { return Engine.matchesFilters(it, baseFilters); });
+    renderStats(statsSource);
+    updateTabsAndResults(statsSource);
     renderWishlistPanels();
   }
 

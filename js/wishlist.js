@@ -134,9 +134,13 @@
    * 評估最多 6 個志願的梯隊健康度
    */
   function assessPortfolioHealth(evaluatedItems) {
-    var counts = { dream: 0, stable: 0, safe: 0, changed: 0, high_risk: 0, unqualified: 0 };
+    var counts = { dream: 0, stable: 0, safe: 0, changed: 0, structuralChanged: 0, high_risk: 0, unqualified: 0 };
     evaluatedItems.forEach(function (item) {
       counts[item.tier] = (counts[item.tier] || 0) + 1;
+      var isStruct = item.changeInfo
+        ? !!item.changeInfo.isBlocking
+        : item.tier === 'changed';
+      if (isStruct) counts.structuralChanged += 1;
     });
 
     var tips = [];
@@ -171,8 +175,14 @@
       }
       tips.push('有 ' + counts.high_risk + ' 個「極高風險」校系，建議先檢視瓶頸關卡再決定是否保留。');
     }
-    if (counts.changed > 0) {
-      tips.push('有 ' + counts.changed + ' 個校系屬於「制度異動／無法直接比對」，請務必對照簡章評估。');
+    if (counts.structuralChanged > 2) {
+      if (status === 'good') {
+        status = 'warn';
+        label = '不可比校系偏多';
+      }
+      tips.push('已選入 ' + counts.structuralChanged + ' 個「改科目／無歷年」不可直接比較校系（建議控制在 2 個以內），過度集中於難估門檻的志願可能提高落榜風險。');
+    } else if (counts.structuralChanged > 0) {
+      tips.push('有 ' + counts.structuralChanged + ' 個校系屬於「改科目／無歷年」無法直接比對，請務必對照簡章評估。');
     }
     if (evaluatedItems.length >= 4 && counts.dream === 0 && counts.changed === 0 && counts.safe === evaluatedItems.length) {
       tips.push('全部皆為安全保底，若目標更高可考慮加入 1～2 個夢幻衝刺校系。');

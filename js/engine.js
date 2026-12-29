@@ -624,12 +624,89 @@
   }
 
   /**
+   * 合併同倍率關卡並依「國→英→數A→數B→社→自」正規化去重（純函式）
+   * - 僅用於 116 vs 歷年結構比對，不更動 stages116 原陣列以維持雙層視覺卡與「最終決戰關」顯示。
+   * - 相容已合併欄位（如 國+英）與同倍率單科（如 社）再合併、去重。
+   */
+  function mergeSameRatioStages(stages) {
+    if (!Array.isArray(stages) || stages.length === 0) return [];
+    var bucketMap = {};
+    var buckets = [];
+
+    stages.forEach(function (st, idx) {
+      var ratio = toNumberOrNull(st && st.ratio);
+      if (ratio === null || ratio <= 0) return;
+      var expr = String((st && st.subj_expr) || '').trim();
+      if (!expr) return;
+
+      var key = String(round3(ratio));
+      if (!bucketMap[key]) {
+        bucketMap[key] = {
+          ratio: ratio,
+          rawOrder: (st && st.rawOrder !== undefined) ? st.rawOrder : idx,
+          subjects: []
+        };
+        buckets.push(bucketMap[key]);
+      }
+
+      var toks = parseSubjects(expr);
+      toks.forEach(function (t) {
+        if (bucketMap[key].subjects.indexOf(t) === -1) {
+          bucketMap[key].subjects.push(t);
+        }
+      });
+    });
+
+    buckets.sort(function (a, b) {
+      if (b.ratio !== a.ratio) return b.ratio - a.ratio;
+      return a.rawOrder - b.rawOrder;
+    });
+
+    return buckets.map(function (b) {
+      var allKnown = b.subjects.every(function (s) { return SUBJECT_ORDER.indexOf(s) !== -1; });
+      if (allKnown) {
+        b.subjects.sort(function (x, y) {
+          return SUBJECT_ORDER.indexOf(x) - SUBJECT_ORDER.indexOf(y);
+        });
+      }
+      return {
+        ratio: b.ratio,
+        subjects: b.subjects,
+        subj_expr: b.subjects.join('+')
+      };
+    });
+  }
+
+  /**
    * 偵測 116 學年度 vs 115（或最近有資料年度）的制度異動
    * severity: 'blocking'（不可直接套舊分判保底）| 'caution'（保留分級但加掛方向警示）| 'none'
+   * direction: 'none' | 'favorable'（利多變寬）| 'strict'（風險變嚴）| 'mixed'（增減互見）| 'neutral'（待核對）| 'structural'（改科目／無歷年）
    */
+  var DIRECTION_META = {
+    favorable: { key: 'favorable', label: '利多變寬', icon: '↗' },
+    strict: { key: 'strict', label: '風險變嚴', icon: '↘' },
+    mixed: { key: 'mixed', label: '增減互見', icon: '⇄' },
+    neutral: { key: 'neutral', label: '須核對簡章', icon: '△' },
+    structural: { key: 'structural', label: '改科目／無歷年', icon: '◇' }
+  };
+
+  function detectNoteDirection(noteText) {
+    var t = String(noteText || '').trim();
+    if (!t) return null;
+    var fav = /放寬|調降|下調|刪除檢定|取消檢定|降低/.test(t);
+    var str = /變嚴|調升|上調|提高|新增.*檢定|加嚴/.test(t);
+    if (fav && str) return 'mixed';
+    if (fav) return 'favorable';
+    if (str) return 'strict';
+    return null;
+  }
+
   function detectChanges(dept, stages116, historyByYear, mappedFrom, config) {
     var reasons = [];
     var severity = 'none';
+    var hasFavorable = false;
+    var hasStrict = false;
+    var stageOrderSwapped = false;
     var manualFlag = String(dept.change_flag || 'AUTO').toUpperCase();
     var manualNote = String(dept.change_note || '').trim();
 
@@ -658,26 +735,76 @@
       upgradeSeverity('blocking');
     } else {
       var refStages = historyByYear[refYear];
-      var sig116 = stages116.map(function (s) { return s.subj_expr; });
-      var sigRef = refStages.map(function (s) { return s.subj_expr; });
+      // 僅將 116 同倍率科目自動合併並正規化後與歷年關卡比對；
+      // 歷年端保留原始關卡列數（避免誤併極少數同外倍率分項列舉的醫學／牙醫／土木校系）。
+      var merged116 = mergeSameRatioStages(stages116);
+      var normRef = refStages.map(function (st) {
+        return {
+          ratio: st.ratio,
+          subj_expr: normalizeExpr(st.subj_expr)
+        };
+      });
 
-      // 比對篩選科目組合結構（忽略順序差異，僅檢核關卡科目是否改變）
-      var subjChanged = sig116.length !== sigRef.length ||
-        sig116.some(function (expr, idx) { return expr !== sigRef[idx]; });
+      var sig116 = merged116.map(function (s) { return s.subj_expr; });
+      var sigRef = normRef.map(function (s) { return s.subj_expr; });
 
-      if (subjChanged) {
-        reasons.push('篩選科目異動（' + refYear + '：' + sigRef.join(' → ') + ' ｜ 116：' + sig116.join(' → ') + '）');
-        upgradeSeverity('blocking');
-      } else {
-        // 科目相同，比對各關倍率是否異動
-        for (var k = 0; k < stages116.length; k++) {
-          var r116 = stages116[k].ratio;
-          var rRef = refStages[k].ratio;
+      var exactSeqMatch = sig116.length === sigRef.length &&
+        sig116.every(function (expr, idx) { return expr === sigRef[idx]; });
+
+      if (exactSeqMatch) {
+        // 合併正規化後科目序列完全一致，逐關比對倍率是否異動
+        for (var k = 0; k < merged116.length; k++) {
+          var r116 = merged116[k].ratio;
+          var rRef = normRef[k].ratio;
           if (Math.abs(r116 - rRef) >= 0.5) {
-            var dirHint = r116 > rRef ? '倍率放大，通過機會可能增加' : '倍率縮小，門檻可能提高';
-            reasons.push('「' + stages116[k].subj_expr + '」倍率由 ' + rRef + ' 改為 ' + r116 + '（' + dirHint + '）');
+            var expanded = r116 > rRef;
+            if (expanded) hasFavorable = true;
+            else hasStrict = true;
+            var dirHint = expanded ? '倍率放大，通過機會可能增加' : '倍率縮小，門檻可能提高';
+            reasons.push('「' + merged116[k].subj_expr + '」倍率由 ' + rRef + ' 改為 ' + r116 + '（' + dirHint + '）');
             upgradeSeverity('caution');
           }
+        }
+      } else {
+        // 檢查是否為純「關卡順序對調／倍率對調」（科目集合完全相同但順序不同）
+        var set116 = sig116.slice().sort().join('|');
+        var setRef = sigRef.slice().sort().join('|');
+        if (sig116.length === sigRef.length && set116 === setRef) {
+          stageOrderSwapped = true;
+          var final116 = merged116[merged116.length - 1];
+          var finalRef = normRef[normRef.length - 1];
+          var finalFlipped = final116.subj_expr !== finalRef.subj_expr;
+
+          if (finalFlipped) {
+            reasons.push(
+              '決戰科翻轉（' + refYear + '：' + sigRef.join(' → ') + ' ｜ 116：' + sig116.join(' → ') +
+              '；末關由「' + finalRef.subj_expr + '」改為「' + final116.subj_expr + '」）'
+            );
+            upgradeSeverity('blocking');
+          } else {
+            // 末關決戰科相同，僅前段關卡順序對調：保留 caution 警示並標示倍率變化
+            reasons.push(
+              '前段關卡順序對調（' + refYear + '：' + sigRef.join(' → ') + ' ｜ 116：' + sig116.join(' → ') +
+              '；末關仍為「' + final116.subj_expr + '」）'
+            );
+            upgradeSeverity('caution');
+            var refByExpr = {};
+            normRef.forEach(function (rs) { refByExpr[rs.subj_expr] = rs.ratio; });
+            merged116.forEach(function (ms) {
+              var oldR = refByExpr[ms.subj_expr];
+              if (oldR !== undefined && Math.abs(ms.ratio - oldR) >= 0.5) {
+                if (ms.ratio > oldR) hasFavorable = true;
+                else hasStrict = true;
+                reasons.push(
+                  '「' + ms.subj_expr + '」倍率由 ' + oldR + ' 改為 ' + ms.ratio +
+                  '（' + (ms.ratio > oldR ? '倍率放大，通過機會可能增加' : '倍率縮小，門檻可能提高') + '）'
+                );
+              }
+            });
+          }
+        } else {
+          reasons.push('篩選科目異動（' + refYear + '：' + sigRef.join(' → ') + ' ｜ 116：' + sig116.join(' → ') + '）');
+          upgradeSeverity('blocking');
         }
       }
     }
@@ -689,28 +816,59 @@
     if (q116 !== null && q115 !== null && q115 > 0) {
       quotaDiffPct = round2(((q116 - q115) / q115) * 100);
       if (Math.abs(quotaDiffPct) >= config.quotaWarnPct) {
+        if (quotaDiffPct > 0) hasFavorable = true;
+        else hasStrict = true;
         var qDir = quotaDiffPct < 0 ? '門檻可能上修' : '通過機會可能略增';
         reasons.push('名額由 ' + q115 + ' → ' + q116 + ' 人（' + (quotaDiffPct > 0 ? '+' : '') + quotaDiffPct + '%，' + qDir + '）');
         upgradeSeverity('caution');
       }
     }
 
-    // 整合人工 change_flag / change_note
+    // 整合人工 change_flag / change_note（僅依明確文字標記方向，絕不憑空推測）
+    var noteDir = detectNoteDirection(manualNote);
+    if (noteDir === 'favorable' || noteDir === 'mixed') hasFavorable = true;
+    if (noteDir === 'strict' || noteDir === 'mixed') hasStrict = true;
+
     if (manualFlag === 'Y') {
-      if (manualNote) reasons.push(manualNote);
+      if (manualNote && reasons.indexOf(manualNote) === -1) reasons.push(manualNote);
       upgradeSeverity(severity === 'blocking' ? 'blocking' : 'caution');
     } else if (manualFlag === 'N') {
       severity = 'none';
       reasons = [];
+      hasFavorable = false;
+      hasStrict = false;
+      stageOrderSwapped = false;
     } else if (manualNote && reasons.length === 0) {
       reasons.push(manualNote);
       upgradeSeverity('caution');
     }
 
+    var isStructural = severity === 'blocking';
+    var direction = 'none';
+    if (severity === 'none') {
+      direction = 'none';
+    } else if (isStructural) {
+      direction = 'structural';
+    } else if (hasFavorable && hasStrict) {
+      direction = 'mixed';
+    } else if (hasFavorable) {
+      direction = 'favorable';
+    } else if (hasStrict) {
+      direction = 'strict';
+    } else {
+      direction = 'neutral';
+    }
+
     return {
       severity: severity,
       isChanged: severity !== 'none',
-      isBlocking: severity === 'blocking',
+      isBlocking: isStructural,
+      isStructural: isStructural,
+      hasFavorable: hasFavorable,
+      hasStrict: hasStrict,
+      stageOrderSwapped: stageOrderSwapped,
+      direction: direction,
+      directionLabel: direction !== 'none' && DIRECTION_META[direction] ? DIRECTION_META[direction].label : '',
       refYear: refYear,
       quotaDiffPct: quotaDiffPct,
       reasons: reasons,
@@ -1091,6 +1249,12 @@
     }
 
     if (f.onlyChanged && item && item.changeInfo && !item.changeInfo.isChanged) return false;
+    if (f.changeDirection && item && item.changeInfo) {
+      var ci = item.changeInfo;
+      if (f.changeDirection === 'structural' && !ci.isStructural) return false;
+      if (f.changeDirection === 'favorable' && (ci.isStructural || !ci.hasFavorable)) return false;
+      if (f.changeDirection === 'strict' && (ci.isStructural || !ci.hasStrict)) return false;
+    }
     if (f.onlyNoExam && !(item && isNoOnSiteExam(item.dept))) return false;
     return true;
   }
@@ -1098,9 +1262,11 @@
   NS.Engine = {
     SUBJECT_ORDER: SUBJECT_ORDER,
     TIER_META: TIER_META,
+    DIRECTION_META: DIRECTION_META,
     isNoOnSiteExam: isNoOnSiteExam,
     parseSubjects: parseSubjects,
     normalizeExpr: normalizeExpr,
+    mergeSameRatioStages: mergeSameRatioStages,
     normalizeText: normalizeText,
     matchesFilters: matchesFilters,
     compareByDifficultyDesc: compareByDifficultyDesc,

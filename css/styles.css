@@ -1656,11 +1656,158 @@ a:focus-visible {
   font-size: 13px;
 }
 
-.change-alert.blocking {
-  background: #fff1dc;
-  border: 1.5px solid #e59a1c;
-  border-left: 5px solid #c26a00;
-  color: #6e2f05;
+/* 異動方向分色（「溫潤書院」低飽和質感） */
+.change-alert.favorable {
+  background: #edf5f0;
+  border-color: #b4d1be;
+  border-left-color: #3b7a5e;
+  color: #23523d;
+}
+
+.change-alert.strict {
+  background: #fbf1ea;
+  border-color: #e0b9a3;
+  border-left-color: #b45a33;
+  color: #743419;
+}
+
+.change-alert.mixed {
+  background: #f8f3e3;
+  border-color: #decb96;
+  border-left-color: #9b7824;
+  color: #5f4710;
+}
+
+.change-alert.neutral {
+  background: #f6f2e8;
+  border-color: #d8ceb8;
+  border-left-color: #8a7957;
+  color: #52462e;
+}
+
+.change-alert.blocking,
+.change-alert.structural {
+  background: #f0f2f6;
+  border: 1px solid #c3cad8;
+  border-left: 4.5px solid #4a5d7c;
+  color: #28354a;
+}
+
+.change-dir-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.change-dir-pill.favorable {
+  background: #edf5f0;
+  border-color: #b4d1be;
+  color: #23523d;
+}
+
+.change-dir-pill.strict {
+  background: #fbf1ea;
+  border-color: #e0b9a3;
+  color: #743419;
+}
+
+.change-dir-pill.mixed {
+  background: #f8f3e3;
+  border-color: #decb96;
+  color: #5f4710;
+}
+
+.change-dir-pill.neutral {
+  background: #f6f2e8;
+  border-color: #d8ceb8;
+  color: #52462e;
+}
+
+.change-dir-pill.structural,
+.change-dir-pill.blocking {
+  background: #f0f2f6;
+  border-color: #c3cad8;
+  color: #28354a;
+}
+
+/* 制度異動方向子篩選列 */
+.change-dir-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+}
+
+.change-dir-bar[hidden] {
+  display: none;
+}
+
+.change-dir-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.change-dir-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-strong);
+  background: var(--paper-1);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.change-dir-btn:hover {
+  border-color: var(--ink-500);
+}
+
+.change-dir-btn.is-active {
+  background: var(--ink-700);
+  border-color: var(--ink-700);
+  color: #ffffff;
+}
+
+.change-dir-btn.favorable.is-active {
+  background: #2e654d;
+  border-color: #2e654d;
+  color: #ffffff;
+}
+
+.change-dir-btn.strict.is-active {
+  background: #9c4a28;
+  border-color: #9c4a28;
+  color: #ffffff;
+}
+
+.change-dir-btn.structural.is-active {
+  background: #425470;
+  border-color: #425470;
+  color: #ffffff;
+}
+
+.change-dir-count {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  opacity: 0.85;
 }
 
 .change-alert ul {
@@ -3402,6 +3549,11 @@ a:focus-visible {
   .guide-legend-item .tier-badge {
     min-width: 0;
   }
+  .change-dir-btn {
+    min-height: 40px;
+    font-size: 12.5px;
+    padding: 0 11px;
+  }
   .header-actions .btn-icon {
     width: 18px;
     height: 18px;
@@ -4128,18 +4280,48 @@ a:focus-visible {
   .print-inline-alert {
     padding: 5px 8px;
     border-radius: 4px;
-    background: #fef6da !important;
-    border: 1px solid #eccd6e;
-    border-left: 3.5px solid var(--changed-accent);
-    color: #6b4200;
+    background: #f6f2e8 !important;
+    border: 1px solid #d8ceb8;
+    border-left: 3.5px solid #8a7957;
+    color: #52462e;
     font-size: 7.8pt;
     margin-bottom: 6px;
   }
-  .print-inline-alert.blocking {
-    background: #fff1dc !important;
-    border-color: #e59a1c;
-    border-left-color: #c26a00;
-    color: #6e2f05;
+  .print-inline-alert.favorable {
+    background: #edf5f0 !important;
+    border-color: #b4d1be;
+    border-left-color: #3b7a5e;
+    color: #23523d;
+  }
+  .print-inline-alert.strict {
+    background: #fbf1ea !important;
+    border-color: #e0b9a3;
+    border-left-color: #b45a33;
+    color: #743419;
+  }
+  .print-inline-alert.mixed {
+    background: #f8f3e3 !important;
+    border-color: #decb96;
+    border-left-color: #9b7824;
+    color: #5f4710;
+  }
+  .print-inline-alert.neutral {
+    background: #f6f2e8 !important;
+    border-color: #d8ceb8;
+    border-left-color: #8a7957;
+    color: #52462e;
+  }
+  .print-inline-alert.blocking,
+  .print-inline-alert.structural {
+    background: #f0f2f6 !important;
+    border-color: #c3cad8;
+    border-left-color: #4a5d7c;
+    color: #28354a;
+  }
+  .print-dept-badges .change-dir-pill {
+    font-size: 6.9pt;
+    padding: 1px 5px;
+    margin-right: 2px;
   }
   .print-positioning {
     padding: 5px 9px;

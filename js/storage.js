@@ -27,6 +27,7 @@
       regionsInclude: [],
       regionsExclude: [],
       onlyChanged: false,
+      changeDirection: '',
       onlyNoExam: false,
       showHidden: false
     };
@@ -86,6 +87,7 @@
       regionsInclude: rgInc,
       regionsExclude: rgExc,
       onlyChanged: !!f.onlyChanged,
+      changeDirection: (['favorable', 'strict', 'structural'].indexOf(f.changeDirection) !== -1) ? f.changeDirection : '',
       onlyNoExam: !!f.onlyNoExam,
       showHidden: !!f.showHidden
     };

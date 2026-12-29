@@ -75,11 +75,78 @@
   }
 
   /**
-   * 計算客觀「入學門檻指標」：
-   * 以最新可得歷年（115 優先，回退 114/113）各學測關卡計算「單科平均門檻 = 門檻級分 / 科數」，
-   * 取單科均分最高（平手時採計科數多者優先）之關卡作為代表門檻。
+   * 取得某一級分（支援小數內插）的累計百分比 cum_pct（tableDesc 須為分數降冪排列）
    */
-  function computeDifficultyMetrics(historyByYear, historyYears) {
+  function getCumPercentile(tableDesc, score) {
+    if (!tableDesc || tableDesc.length === 0 || score === null || !isFinite(Number(score))) {
+      return null;
+    }
+    var target = Number(score);
+    var first = tableDesc[0];
+    var last = tableDesc[tableDesc.length - 1];
+    if (target >= first.score) return first.cum_pct;
+    if (target <= last.score) return last.cum_pct;
+
+    for (var i = 0; i < tableDesc.length - 1; i++) {
+      var hi = tableDesc[i];
+      var lo = tableDesc[i + 1];
+      if (target === hi.score) return hi.cum_pct;
+      if (target === lo.score) return lo.cum_pct;
+      if (target < hi.score && target > lo.score) {
+        var span = hi.score - lo.score;
+        if (span <= 0) return hi.cum_pct;
+        var t = (hi.score - target) / span;
+        return hi.cum_pct + t * (lo.cum_pct - hi.cum_pct);
+      }
+    }
+    return last.cum_pct;
+  }
+
+  /**
+   * 估算單一篩選關卡的門檻稀缺度（累計百分比，越小代表越難）
+   * - 優先查官方單科或官方組合累計表
+   * - 無組合表時，以各單科在平均級分的累計百分比搭配科數修正估算
+   */
+  function getStageCutoffPercentile(subjExpr, cutoff, yearTables) {
+    if (!yearTables) return null;
+    var subjs = parseSubjects(subjExpr);
+    if (subjs.length === 0) return null;
+    var canon = subjs.join('+');
+
+    if (yearTables[canon]) {
+      var directPct = getCumPercentile(yearTables[canon], cutoff);
+      if (directPct !== null && isFinite(directPct)) {
+        return { pct: Math.max(0.01, directPct), method: 'table' };
+      }
+    }
+
+    var avgScore = cutoff / subjs.length;
+    var singlePcts = [];
+    for (var i = 0; i < subjs.length; i++) {
+      var tbl = yearTables[subjs[i]];
+      if (tbl) {
+        var sp = getCumPercentile(tbl, avgScore);
+        if (sp !== null && isFinite(sp)) singlePcts.push(sp);
+      }
+    }
+    if (singlePcts.length === 0) return null;
+    var meanPct = singlePcts.reduce(function (acc, v) { return acc + v; }, 0) / singlePcts.length;
+    // 多科同時高分的稀缺度高於單科同均分，以 √^0.55 平滑下修累計百分比（n=1 時維持原值）
+    var estPct = meanPct / Math.pow(subjs.length, 0.55);
+    return { pct: Math.max(0.01, Math.min(100, estPct)), method: 'est' };
+  }
+
+  /**
+   * 計算客觀「入學門檻指標」：
+   * 1. 代表關卡顯示（thresholdSubjCount / thresholdCutoff / avgThreshold）：
+   *    優先取最新可得歷年（115 優先，回退 114/113）中「採計科目數最多」的關卡；
+   *    同科數多關時，優先取倍率較小之決戰關，再比門檻總級分較高者。
+   * 2. 排序權重（difficultyScore）：
+   *    以「門檻稀缺度（所有篩選關卡中最嚴格／最低累計百分比）」為主排序（100 - minPct），
+   *    對歷年曾觸發超額篩選者給予合理微加權（+0.05），並以代表關卡科數（×0.001）作平手細分；
+   *    若無累計表可用則優雅回退至 avgThreshold + subjCount * 0.001。
+   */
+  function computeDifficultyMetrics(historyByYear, historyYears, percentilesByYear) {
     var yearsDesc = (historyYears || [115, 114, 113]).slice().sort(function (a, b) {
       return Number(b) - Number(a);
     });
@@ -87,7 +154,11 @@
     for (var yi = 0; yi < yearsDesc.length; yi++) {
       var hy = yearsDesc[yi];
       var stages = historyByYear[hy] || [];
+      var yearTables = percentilesByYear ? percentilesByYear[hy] : null;
       var best = null;
+      var minPct = null;
+      var minPctMethod = null;
+      var anyTie = false;
 
       for (var i = 0; i < stages.length; i++) {
         var st = stages[i];
@@ -101,36 +172,51 @@
         });
         if (!isAllGsat) continue;
 
+        if (st.tie_triggered === 'Y') anyTie = true;
+
         var subjCount = subjs.length;
-        var rawAvg = cutoff / subjCount;
-        var avg1 = Math.round(rawAvg * 10) / 10;
+        var ratio = toNumberOrNull(st.ratio);
+        var ratioRank = ratio !== null ? ratio : 999;
+        var avg1 = Math.round((cutoff / subjCount) * 10) / 10;
 
         if (
           !best ||
-          avg1 > best.avgThreshold ||
-          (avg1 === best.avgThreshold && subjCount > best.thresholdSubjCount) ||
-          (avg1 === best.avgThreshold && subjCount === best.thresholdSubjCount && rawAvg > best.rawAvg)
+          subjCount > best.thresholdSubjCount ||
+          (subjCount === best.thresholdSubjCount && ratioRank < best.ratioRank) ||
+          (subjCount === best.thresholdSubjCount && ratioRank === best.ratioRank && cutoff > best.thresholdCutoff)
         ) {
           best = {
             thresholdYear: hy,
             avgThreshold: avg1,
             thresholdSubjCount: subjCount,
-            thresholdExpr: st.subj_expr,
+            thresholdExpr: subjs.join('+'),
             thresholdCutoff: cutoff,
-            rawAvg: rawAvg
+            ratioRank: ratioRank
           };
+        }
+
+        var pctInfo = getStageCutoffPercentile(st.subj_expr, cutoff, yearTables);
+        if (pctInfo && (minPct === null || pctInfo.pct < minPct)) {
+          minPct = pctInfo.pct;
+          minPctMethod = pctInfo.method;
         }
       }
 
       if (best) {
+        var tieBonus = anyTie ? 0.05 : 0;
+        var diffScore = minPct !== null
+          ? round3((100 - minPct) + tieBonus + best.thresholdSubjCount * 0.001)
+          : round3(best.avgThreshold + tieBonus + best.thresholdSubjCount * 0.001);
+
         return {
           thresholdYear: best.thresholdYear,
           avgThreshold: best.avgThreshold,
           thresholdSubjCount: best.thresholdSubjCount,
           thresholdExpr: best.thresholdExpr,
           thresholdCutoff: best.thresholdCutoff,
-          // 以 avgThreshold 為主、採計科數（×0.001）為次，確保四科均 13 嚴格大於單科 13
-          difficultyScore: round3(best.avgThreshold + best.thresholdSubjCount * 0.001)
+          minCutoffPct: minPct !== null ? round2(minPct) : null,
+          minCutoffPctMethod: minPctMethod,
+          difficultyScore: diffScore
         };
       }
     }
@@ -141,6 +227,8 @@
       thresholdSubjCount: 0,
       thresholdExpr: '',
       thresholdCutoff: null,
+      minCutoffPct: null,
+      minCutoffPctMethod: null,
       difficultyScore: null
     };
   }
@@ -1060,7 +1148,7 @@
       }
     }
 
-    var diffMetrics = computeDifficultyMetrics(resolved.historyByYear, config.historyYears);
+    var diffMetrics = computeDifficultyMetrics(resolved.historyByYear, config.historyYears, index.percentiles);
 
     return {
       dept: dept,
@@ -1071,6 +1159,8 @@
       difficultyScore: diffMetrics.difficultyScore,
       avgThreshold: diffMetrics.avgThreshold,
       thresholdSubjCount: diffMetrics.thresholdSubjCount,
+      thresholdCutoff: diffMetrics.thresholdCutoff,
+      minCutoffPct: diffMetrics.minCutoffPct,
       thresholdYear: diffMetrics.thresholdYear,
       thresholdExpr: diffMetrics.thresholdExpr,
       reqResult: reqResult,

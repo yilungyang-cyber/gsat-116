@@ -700,27 +700,21 @@
       }).join('') + '</div>';
     }
 
-    // 2. 學測篩選倍率（嚴格由大到小排列，並列同關次，最小倍率標記為「最終決戰關」）
-    var stages = [];
+    // 2. 學測篩選倍率（同倍率科目自動合併為單張磁磚，嚴格由大到小排列，最小倍率標記為「最終決戰關」）
+    var rawStages = [];
     if (evalResult && Array.isArray(evalResult.stages116) && evalResult.stages116.length > 0) {
-      stages = evalResult.stages116.slice().sort(function (a, b) {
-        if (b.ratio !== a.ratio) return b.ratio - a.ratio;
-        return (a.rawOrder || 0) - (b.rawOrder || 0);
-      });
+      rawStages = evalResult.stages116.slice();
     } else {
       for (var i = 1; i <= 5; i++) {
         var sExpr = Engine.normalizeExpr(dept['m' + i + '_subj']);
         var rRaw = dept['m' + i + '_ratio'];
         var rNum = (rRaw !== '' && rRaw !== null && rRaw !== undefined) ? Number(rRaw) : NaN;
         if (sExpr && isFinite(rNum) && rNum > 0) {
-          stages.push({ rawOrder: i, subj_expr: sExpr, ratio: rNum });
+          rawStages.push({ rawOrder: i, subj_expr: sExpr, ratio: rNum });
         }
       }
-      stages.sort(function (a, b) {
-        if (b.ratio !== a.ratio) return b.ratio - a.ratio;
-        return a.rawOrder - b.rawOrder;
-      });
     }
+    var stages = Engine.mergeSameRatioStages(rawStages);
 
     var multGridHtml = '';
     if (stages.length === 0) {
@@ -751,7 +745,7 @@
           '</div>'
         );
       }).join('') + '</div>' +
-      '<p class="criteria-hint">倍率大先篩，倍率越小代表最後越關鍵</p>';
+      '<p class="criteria-hint">倍率大先篩，倍率越小代表最後越關鍵（同倍率科目已合併顯示）</p>';
     }
 
     return (
@@ -878,9 +872,14 @@
 
       var hasEncyc = !!(Encyclopedia && Encyclopedia.getIndexEntry(d.dept_code));
 
-      var thresholdText = item.avgThreshold !== null
-        ? ('歷年參考門檻：均 ' + item.avgThreshold.toFixed(1) + ' 級（' + item.thresholdSubjCount + ' 科）')
-        : '歷年參考門檻：無歷史資料';
+      var thresholdText = '歷年參考門檻：無歷史資料';
+      if (item.thresholdSubjCount > 1 && item.thresholdCutoff !== null && item.thresholdCutoff !== undefined) {
+        thresholdText = '歷年參考門檻：' + item.thresholdSubjCount + ' 科 ' + item.thresholdCutoff + ' 級（均 ' + item.avgThreshold.toFixed(1) + '）';
+      } else if (item.thresholdSubjCount === 1 && item.thresholdCutoff !== null && item.thresholdCutoff !== undefined) {
+        thresholdText = '歷年參考門檻：1 科 ' + item.thresholdCutoff + ' 級';
+      } else if (item.avgThreshold !== null) {
+        thresholdText = '歷年參考門檻：均 ' + item.avgThreshold.toFixed(1) + ' 級（' + item.thresholdSubjCount + ' 科）';
+      }
 
       var isNoExam = Engine.isNoOnSiteExam(d);
 

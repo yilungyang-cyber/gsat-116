@@ -563,6 +563,14 @@
   }
 
   /* ---------- 校系結果卡片渲染 ---------- */
+  function formatThresholdSummary(item) {
+    if (item && item.thresholdSummary) return item.thresholdSummary;
+    if (item && item.thresholdYear && item.thresholdChain) {
+      return item.thresholdYear + ' 篩選：' + item.thresholdChain;
+    }
+    return '無歷年門檻';
+  }
+
   function formatQuotaText(dept, quotaDiffPct) {
     var q116 = dept.quota_116;
     var q115 = dept.quota_115;
@@ -872,14 +880,7 @@
 
       var hasEncyc = !!(Encyclopedia && Encyclopedia.getIndexEntry(d.dept_code));
 
-      var thresholdText = '歷年參考門檻：無歷史資料';
-      if (item.thresholdSubjCount > 1 && item.thresholdCutoff !== null && item.thresholdCutoff !== undefined) {
-        thresholdText = '歷年參考門檻：' + item.thresholdSubjCount + ' 科 ' + item.thresholdCutoff + ' 級（均 ' + item.avgThreshold.toFixed(1) + '）';
-      } else if (item.thresholdSubjCount === 1 && item.thresholdCutoff !== null && item.thresholdCutoff !== undefined) {
-        thresholdText = '歷年參考門檻：1 科 ' + item.thresholdCutoff + ' 級';
-      } else if (item.avgThreshold !== null) {
-        thresholdText = '歷年參考門檻：均 ' + item.avgThreshold.toFixed(1) + ' 級（' + item.thresholdSubjCount + ' 科）';
-      }
+      var thresholdText = formatThresholdSummary(item);
 
       var isNoExam = Engine.isNoOnSiteExam(d);
 
@@ -1421,6 +1422,7 @@
         '<div class="print-fact-bar">' +
           '<div><strong>超額比序：</strong>' + escapeHtml(d.tie_breaker_order || '無／依簡章') +
             '｜<strong>名額：</strong>' + escapeHtml(formatQuotaText(d, item.changeInfo.quotaDiffPct)) +
+            '｜<strong>' + escapeHtml(formatThresholdSummary(item)) + '</strong>' +
             '｜<strong>落點瓶頸：</strong>' + escapeHtml(item.bottleneckSummary) + '</div>' +
         '</div>' +
         changeHtml +
@@ -1458,7 +1460,9 @@
           '<td><strong>' + escapeHtml(d.school_name) + ' ' + escapeHtml(d.dept_name) + '</strong> <span class="dept-school-code">#' + escapeHtml(d.dept_code) + '</span>' +
             '<div class="print-td-sub">' + escapeHtml(d.public_private) + ' · ' + escapeHtml(d.region) + ' · ' + escapeHtml(d.study_group) + '</div></td>' +
           '<td class="col-tier"><span class="tier-badge ' + item.tier + '">' + item.tierMeta.icon + ' ' + escapeHtml(item.tierMeta.short) + '</span></td>' +
-          '<td><strong>' + escapeHtml(mText) + '</strong><div class="print-td-sub">' + escapeHtml(item.bottleneckSummary) + '</div></td>' +
+          '<td><strong>' + escapeHtml(mText) + '</strong>' +
+            '<div class="print-td-sub">' + escapeHtml(formatThresholdSummary(item)) + '</div>' +
+            '<div class="print-td-sub">' + escapeHtml(item.bottleneckSummary) + '</div></td>' +
           '<td class="col-num">' + escapeHtml(d.quota_116 != null ? (d.quota_116 + ' 人') : '未詳') + '</td>' +
           '<td class="col-date">' + escapeHtml(formatExamDate(d)) + '</td>' +
         '</tr>'

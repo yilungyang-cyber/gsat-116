@@ -159,6 +159,7 @@
       var minPct = null;
       var minPctMethod = null;
       var anyTie = false;
+      var stageChainParts = [];
 
       for (var i = 0; i < stages.length; i++) {
         var st = stages[i];
@@ -167,6 +168,9 @@
         if (!isFinite(cutoff) || cutoff <= 0) continue;
 
         var subjs = parseSubjects(st.subj_expr);
+        if (subjs.length > 0) {
+          stageChainParts.push(subjs.join('+') + ' ' + cutoff);
+        }
         var isAllGsat = subjs.length > 0 && subjs.every(function (s) {
           return SUBJECT_ORDER.indexOf(s) !== -1;
         });
@@ -208,12 +212,15 @@
           ? round3((100 - minPct) + tieBonus + best.thresholdSubjCount * 0.001)
           : round3(best.avgThreshold + tieBonus + best.thresholdSubjCount * 0.001);
 
+        var thresholdChain = stageChainParts.join(' → ');
         return {
           thresholdYear: best.thresholdYear,
           avgThreshold: best.avgThreshold,
           thresholdSubjCount: best.thresholdSubjCount,
           thresholdExpr: best.thresholdExpr,
           thresholdCutoff: best.thresholdCutoff,
+          thresholdChain: thresholdChain,
+          thresholdSummary: thresholdChain ? (best.thresholdYear + ' 篩選：' + thresholdChain) : '',
           minCutoffPct: minPct !== null ? round2(minPct) : null,
           minCutoffPctMethod: minPctMethod,
           difficultyScore: diffScore
@@ -227,6 +234,8 @@
       thresholdSubjCount: 0,
       thresholdExpr: '',
       thresholdCutoff: null,
+      thresholdChain: '',
+      thresholdSummary: '',
       minCutoffPct: null,
       minCutoffPctMethod: null,
       difficultyScore: null
@@ -1160,6 +1169,8 @@
       avgThreshold: diffMetrics.avgThreshold,
       thresholdSubjCount: diffMetrics.thresholdSubjCount,
       thresholdCutoff: diffMetrics.thresholdCutoff,
+      thresholdChain: diffMetrics.thresholdChain,
+      thresholdSummary: diffMetrics.thresholdSummary,
       minCutoffPct: diffMetrics.minCutoffPct,
       thresholdYear: diffMetrics.thresholdYear,
       thresholdExpr: diffMetrics.thresholdExpr,

@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="116 學年度大學申請入學一階落點預測與志願排序工具：支援跨年難度平移換算、逐關倍率比對、制度異動警示、6 志願推薦排序與二階甄試撞期檢查。">
+  <title>116 學年度大學申請入學｜一階落點預測與志願排序</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="site-header no-print">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 9.5 12 4.5l10 5-10 5-10-5Z"/>
+            <path d="M6 11.5v4.5c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.5"/>
+            <path d="M22 9.5V15"/>
+          </svg>
+        </span>
+        <span class="brand-badge">116 申請入學</span>
+        <div>
+          <h1 class="brand-title">一階落點預測與志願排序</h1>
+          <p class="brand-subtitle" id="dataSourceLabel">載入資料中…</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn btn-ghost btn-guide" id="btnOpenGuide" title="第一次使用？點此查看操作步驟與說明" aria-haspopup="dialog" aria-controls="guideModalBackdrop">
+          <svg class="btn-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M9.6 9.3a2.6 2.6 0 0 1 4.9.9c0 1.7-2.5 2.1-2.5 3.6"/>
+            <circle cx="12" cy="17.2" r=".6" fill="currentColor" stroke="none"/>
+          </svg>
+          使用說明
+        </button>
+        <button type="button" class="btn btn-secondary" id="btnOpenDataModal" title="設定 Google Sheets GAS API 同步來源">
+          <svg class="btn-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="12" cy="5" rx="8" ry="3"/>
+            <path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/>
+            <path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>
+          </svg>
+          資料來源設定
+        </button>
+        <button type="button" class="btn btn-ghost" id="btnExportBackup" title="匯出個人成績與志願備份 JSON">
+          <svg class="btn-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12"/>
+            <path d="m7 10 5 5 5-5"/>
+            <path d="M5 20h14"/>
+          </svg>
+          匯出備份
+        </button>
+        <button type="button" class="btn btn-ghost" id="btnImportBackup" title="匯入 JSON 備份檔">
+          <svg class="btn-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 15V3"/>
+            <path d="m7 8 5-5 5 5"/>
+            <path d="M5 20h14"/>
+          </svg>
+          匯入
+        </button>
+        <input type="file" id="importFileInput" accept=".json,application/json" hidden>
+        <button type="button" class="btn btn-primary" id="btnPrintReport" title="列印或另存 A4 PDF 報告">
+          <svg class="btn-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 9V3h12v6"/>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+            <rect x="6" y="14" width="12" height="7" rx="1"/>
+          </svg>
+          列印報告
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 專屬列印容器（僅於列印時顯示，@media print 會隱藏 .main-layout） -->
+  <div id="printReportContainer" class="print-report print-only" aria-label="專屬 6 志願分析報告">
+    <div class="print-header">
+      <h1>116 學年度大學申請入學｜專屬 6 志願分析報告</h1>
+      <p id="printMetaInfo"></p>
+    </div>
+    <div id="printReportBody"></div>
+  </div>
+
+  <main class="container main-layout">
+    <!-- 左／上主內容欄 -->
+    <div class="main-column">
+      <!-- 成績輸入區 -->
+      <section class="card score-section" aria-labelledby="scoreSectionTitle">
+        <div class="section-head">
+          <div>
+            <h2 id="scoreSectionTitle" class="section-title">學測六科級分與英聽等級</h2>
+            <p class="section-desc">個人級分僅暫存於本機瀏覽器，不會上傳至任何伺服器。調整後即時重算所有校系落點。</p>
+          </div>
+          <div class="preset-actions no-print">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnPresetScience">示範：自然組</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnPresetSocial">示範：社會組</button>
+            <button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="btnResetAll">重設</button>
+          </div>
+        </div>
+
+        <div class="score-grid" id="scoreInputsContainer">
+          <!-- 由 app.js 動態產生六科與英聽下拉選擇器 -->
+        </div>
+
+        <div class="percentile-note" id="percentileSummary"></div>
+        <div class="provisional-banner" id="provisionalBanner" hidden></div>
+      </section>
+
+      <!-- 統計摘要卡 -->
+      <section class="stats-grid" aria-label="落點統計摘要" id="statsSummaryGrid">
+        <!-- 由 app.js 動態渲染 -->
+      </section>
+
+      <!-- 桌機版多功能篩選器（手機版改用 FAB + Bottom Sheet） -->
+      <section class="card filter-card desktop-only no-print" aria-label="校系篩選條件">
+        <div class="filter-row filter-row-keywords" id="desktopFilterContainer">
+          <div class="field field-grow">
+            <label for="filterKeyword">包含關鍵字（空格可分隔多詞，支援 台／臺）</label>
+            <input type="search" id="filterKeyword" placeholder="例如：台大 資工">
+          </div>
+          <div class="field field-grow">
+            <label for="filterExcludeKeyword">排除關鍵字（命中任一詞即扣除）</label>
+            <input type="search" id="filterExcludeKeyword" placeholder="例如：公費 進修 願景">
+          </div>
+        </div>
+
+        <div class="mode-bar">
+          <span class="mode-label">點選標籤動作：</span>
+          <div class="mode-switcher" id="desktopClickMode" role="group" aria-label="點選動作模式">
+            <button type="button" class="mode-btn is-active" data-mode="cycle">三態點選（保留 → 扣除 → 取消）</button>
+            <button type="button" class="mode-btn" data-mode="include">連續保留 ✓</button>
+            <button type="button" class="mode-btn" data-mode="exclude">連續扣除 ✕</button>
+          </div>
+        </div>
+
+        <div class="chip-grid-two">
+          <div class="chip-group">
+            <div class="chip-group-head">
+              <span class="chip-group-title" id="desktopPublicTitle">公私立</span>
+              <button type="button" class="link-reset-btn" data-reset-dim="publicPrivate">重設</button>
+            </div>
+            <div class="chip-list" id="desktopPublicChips"></div>
+          </div>
+          <div class="chip-group">
+            <div class="chip-group-head">
+              <span class="chip-group-title" id="desktopRegionTitle">地區</span>
+              <button type="button" class="link-reset-btn" data-reset-dim="regions">重設</button>
+            </div>
+            <div class="chip-list" id="desktopRegionChips"></div>
+          </div>
+        </div>
+
+        <details open class="group-filter-details">
+          <summary class="group-filter-summary">
+            <span id="desktopGroupTitle">目標學群（可多選保留／扣除）</span>
+          </summary>
+          <div class="quick-group-bar">
+            <span class="quick-label">領域快選：</span>
+            <button type="button" class="quick-chip-btn" data-quick-group="stem">理工電資</button>
+            <button type="button" class="quick-chip-btn" data-quick-group="business">商管財經</button>
+            <button type="button" class="quick-chip-btn" data-quick-group="med">醫藥生科</button>
+            <button type="button" class="quick-chip-btn" data-quick-group="humanities">人文法政</button>
+            <button type="button" class="link-reset-btn" data-reset-dim="studyGroups">重設學群</button>
+          </div>
+          <div class="chip-list" id="desktopGroupChips"></div>
+        </details>
+
+        <div class="filter-toggles">
+          <label class="toggle-item">
+            <input type="checkbox" id="filterOnlyChanged">
+            <span>僅看 116 制度異動校系</span>
+          </label>
+          <label class="toggle-item" title="多半仍須完成二階報名繳費與書審上傳，請以 116 簡章為準">
+            <input type="checkbox" id="filterOnlyNoExam">
+            <span>僅看免到場／自由參加</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="filterShowHidden">
+            <span>在「全部建議」一併顯示極高風險／未過檢定</span>
+          </label>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnClearFilters">清除全部篩選</button>
+        </div>
+      </section>
+
+      <!-- 已套用篩選條件摘要列（桌機與手機皆可見，點擊即可移除單一條件） -->
+      <div class="active-filters-bar no-print" id="activeFiltersBar" hidden></div>
+
+      <!-- 結果分頁與清單 -->
+      <section class="results-section" aria-label="落點預測結果">
+        <div class="tabs-bar no-print" role="tablist" id="tierTabs">
+          <button type="button" class="tab-btn is-active" role="tab" data-tab="all">全部建議 <span class="tab-count" id="tabCountAll">0</span></button>
+          <button type="button" class="tab-btn" role="tab" data-tab="dream">🟠 夢幻衝刺 <span class="tab-count" id="tabCountDream">0</span></button>
+          <button type="button" class="tab-btn" role="tab" data-tab="stable">🔵 穩健落點 <span class="tab-count" id="tabCountStable">0</span></button>
+          <button type="button" class="tab-btn" role="tab" data-tab="safe">🟢 安全保底 <span class="tab-count" id="tabCountSafe">0</span></button>
+          <button type="button" class="tab-btn" role="tab" data-tab="changed">⚠️ 制度異動 <span class="tab-count" id="tabCountChanged">0</span></button>
+          <button type="button" class="tab-btn" role="tab" data-tab="unqualified">⚫ 高風險／未過 <span class="tab-count" id="tabCountOther">0</span></button>
+        </div>
+
+        <div class="results-meta no-print">
+          <div class="results-meta-left">
+            <span id="resultsCountLabel">共 0 個校系</span>
+            <span class="results-hint">提示：展開卡片「逐關換算明細」可查看年度難度平移與超額篩選判斷</span>
+          </div>
+          <label class="sort-control" for="resultsSortSelect">
+            <span class="sort-label">排序方式</span>
+            <select id="resultsSortSelect" class="sort-select">
+              <option value="smart">智慧排序（門檻高→低／不浪費分數）</option>
+              <option value="difficulty">入學門檻：由高到低</option>
+              <option value="margin">錄取把握：由高到低</option>
+              <option value="exam_date">二階日期：由早到晚</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="no-exam-reminder no-print" id="noExamReminderBar" hidden>
+          提醒：免到場／自由參加校系通常仍須二階報名繳費並上傳書審資料，實際考科請核對 116 簡章。
+        </div>
+
+        <div class="dept-list" id="deptResultsList">
+          <!-- 由 app.js 動態渲染 -->
+        </div>
+      </section>
+
+      <!-- 四技示範樣本隔離預覽區（不計入 116 一般大學落點與 6 志願） -->
+      <section class="card tech-demo-card no-print" id="techDemoSection" hidden aria-label="四技示範樣本預覽">
+        <div class="tech-demo-head">
+          <div>
+            <h2 class="sub-heading" style="margin:0">四技示範樣本預覽（tech_4yr）</h2>
+            <p class="section-desc">以下為百科 Schema 與文風驗收用之科技大學示範佔位碼，<strong>不計入</strong> 116 一般大學落點篩選與 6 志願運算。</p>
+          </div>
+          <div class="tech-demo-btns" id="techDemoButtons"></div>
+        </div>
+      </section>
+
+      <!-- 方法說明（折疊保持清爽） -->
+      <details class="card method-notes no-print">
+        <summary>預測邏輯與制度異動判定說明</summary>
+        <div class="method-notes-body">
+          <ol>
+            <li><strong>年度難度平移換算</strong>：將 116 級分對應至區間中位累計百分比，再以線性內插反查歷年（115／114／113）等效級分；若資料庫含官方多科組合累計表（如 <code>國+英+數A+自</code>）則優先直接查表。</li>
+            <li><strong>檢定標準過濾</strong>：先檢核 116 學測五標與英聽等級，任一科未達標即判定為「未過檢定」。</li>
+            <li><strong>倍率由大到小逐關比對（木桶效應）</strong>：逐關計算標準化安全邊際 <code>(等效級分 − 歷年門檻) / √科數</code>，取最弱瓶頸關卡作為該年度表現。</li>
+            <li><strong>超額篩選修正</strong>：若歷年最後一關曾啟動超額篩選且使用者邊際接近門檻，額外檢查超額項目；未過時扣減安全邊際並標示提醒。</li>
+            <li><strong>制度異動防護</strong>：自動比對 116 與 115 篩選科目、倍率及招生名額（變動 ≥ 20%）；科目異動或新設無歷史校系強制標記「制度異動／謹慎參考」，避免誤判為安全保底。</li>
+          </ol>
+          <p class="disclaimer">本工具為個人升學模擬試算用途，最終規定與二階日期請以大學甄選入學委員會公告之 116 學年度正式簡章為準。</p>
+        </div>
+      </details>
+    </div>
+
+    <!-- 桌機右側欄：6 志願排序與二階撞期檢查（列印時亦會完整輸出） -->
+    <aside class="wishlist-sidebar" id="wishlistPanel" aria-labelledby="wishlistTitle">
+      <div class="card wishlist-card">
+        <div class="wishlist-head">
+          <div>
+            <h2 id="wishlistTitle" class="section-title">6 志願排序與撞期檢查</h2>
+            <p class="section-desc" id="wishlistCounterLabel">已選 0 / 6 志願</p>
+          </div>
+          <div class="wishlist-head-actions no-print">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnRecommendOrder">推薦排序</button>
+            <button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="btnClearWishlist">清空</button>
+          </div>
+        </div>
+
+        <div id="portfolioHealthBox" class="health-box"></div>
+
+        <ol class="wishlist-items" id="wishlistItemsContainer"></ol>
+
+        <p class="wishlist-concept-tip">💡 一階報名 6 校系不分順序；推薦排序先依「入學門檻高→低」排列，6 月二階放榜登記志願序時，請務必改依「最想念的順序」排列（切勿將保底校放第 1 志願）。</p>
+
+        <div class="conflict-section">
+          <h3 class="sub-heading">二階甄試撞期與時間軸</h3>
+          <div id="conflictAlertsContainer"></div>
+          <ul class="timeline-list" id="timelineContainer"></ul>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 手機版底部固定操作列 -->
+  <div class="mobile-fab-bar no-print" aria-label="手機版快捷操作">
+    <button type="button" class="fab-btn" id="btnMobileFilter">
+      <svg class="btn-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"/>
+      </svg>
+      篩選條件<span id="mobileFilterCount"></span>
+    </button>
+    <button type="button" class="fab-btn fab-btn-primary" id="btnMobileWishlist">
+      <svg class="btn-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 5h11"/>
+        <path d="M9 12h11"/>
+        <path d="M9 19h11"/>
+        <path d="M4 5h.01M4 12h.01M4 19h.01"/>
+      </svg>
+      我的志願 (<span id="mobileWishlistCount">0</span>/6)
+      <span class="fab-dot" id="mobileConflictDot" hidden></span>
+    </button>
+  </div>
+
+  <!-- 手機版 Bottom Sheet：篩選器 -->
+  <div class="sheet-backdrop no-print" id="filterSheetBackdrop" hidden>
+    <div class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="filterSheetTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h2 id="filterSheetTitle">多功能篩選條件</h2>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-sheet="filterSheetBackdrop">關閉</button>
+      </div>
+      <div class="sheet-body" id="mobileFilterBody">
+        <div class="field">
+          <label for="mFilterKeyword">包含關鍵字（空格分隔多詞）</label>
+          <input type="search" id="mFilterKeyword" placeholder="例如：台大 資工">
+        </div>
+        <div class="field">
+          <label for="mFilterExcludeKeyword">排除關鍵字（命中即扣除）</label>
+          <input type="search" id="mFilterExcludeKeyword" placeholder="例如：公費 進修 願景">
+        </div>
+        <div class="mode-bar mode-bar-mobile">
+          <div class="mode-switcher" id="mobileClickMode" role="group" aria-label="點選動作模式">
+            <button type="button" class="mode-btn is-active" data-mode="cycle">三態</button>
+            <button type="button" class="mode-btn" data-mode="include">保留 ✓</button>
+            <button type="button" class="mode-btn" data-mode="exclude">扣除 ✕</button>
+          </div>
+        </div>
+        <div class="chip-group">
+          <div class="chip-group-head">
+            <span class="chip-group-title" id="mobilePublicTitle">公私立</span>
+            <button type="button" class="link-reset-btn" data-reset-dim="publicPrivate">重設</button>
+          </div>
+          <div class="chip-list" id="mobilePublicChips"></div>
+        </div>
+        <div class="chip-group">
+          <div class="chip-group-head">
+            <span class="chip-group-title" id="mobileRegionTitle">地區</span>
+            <button type="button" class="link-reset-btn" data-reset-dim="regions">重設</button>
+          </div>
+          <div class="chip-list" id="mobileRegionChips"></div>
+        </div>
+        <div class="chip-group">
+          <div class="chip-group-head">
+            <span class="chip-group-title" id="mobileGroupTitle">目標學群</span>
+            <button type="button" class="link-reset-btn" data-reset-dim="studyGroups">重設</button>
+          </div>
+          <div class="quick-group-bar">
+            <button type="button" class="quick-chip-btn" data-quick-group="stem">理工電資</button>
+            <button type="button" class="quick-chip-btn" data-quick-group="business">商管財經</button>
+            <button type="button" class="quick-chip-btn" data-quick-group="med">醫藥生科</button>
+            <button type="button" class="quick-chip-btn" data-quick-group="humanities">人文法政</button>
+          </div>
+          <div class="chip-list" id="mobileGroupChips"></div>
+        </div>
+        <label class="toggle-item">
+          <input type="checkbox" id="mFilterOnlyChanged">
+          <span>僅看 116 制度異動校系</span>
+        </label>
+        <label class="toggle-item" title="多半仍須完成二階報名繳費與書審上傳，請以 116 簡章為準">
+          <input type="checkbox" id="mFilterOnlyNoExam">
+          <span>僅看免到場／自由參加</span>
+        </label>
+        <label class="toggle-item">
+          <input type="checkbox" id="mFilterShowHidden">
+          <span>在「全部建議」顯示高風險／未過檢定</span>
+        </label>
+      </div>
+      <div class="sheet-footer">
+        <button type="button" class="btn btn-secondary" id="btnMobileClearFilters">清除全部</button>
+        <button type="button" class="btn btn-primary" data-close-sheet="filterSheetBackdrop">套用並查看結果</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 手機版 Bottom Sheet：6 志願 -->
+  <div class="sheet-backdrop no-print" id="wishlistSheetBackdrop" hidden>
+    <div class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="wishlistSheetTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h2 id="wishlistSheetTitle">6 志願排序與撞期檢查</h2>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-sheet="wishlistSheetBackdrop">關閉</button>
+      </div>
+      <div class="sheet-body" id="mobileWishlistMount"></div>
+    </div>
+  </div>
+
+  <!-- 使用說明彈窗（供首次使用者快速上手） -->
+  <div class="modal-backdrop no-print" id="guideModalBackdrop" hidden>
+    <div class="modal-dialog modal-lg guide-modal" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle">
+      <div class="modal-header">
+        <h2 id="guideModalTitle">使用說明｜第一次操作快速上手</h2>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="guideModalBackdrop">關閉</button>
+      </div>
+      <div class="modal-body guide-body">
+        <p class="guide-intro">
+          本工具協助你模擬 <strong>116 學年度大學申請入學</strong>的一階落點、篩選理想校系並檢查 6 志願二階是否撞期。所有個人級分與志願<strong>僅暫存於本機瀏覽器</strong>，不會上傳至任何伺服器。
+        </p>
+
+        <h3 class="guide-section-title">快速上手 4 步驟</h3>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <span class="guide-step-num" aria-hidden="true">1</span>
+            <div>
+              <strong>輸入學測級分與英聽</strong>
+              <p>於「學測六科級分與英聽等級」選擇分數（沒考的科目選「未考」），也可先點「示範：自然組／社會組」試算；調整後所有校系落點會即時更新。</p>
+            </div>
+          </li>
+          <li class="guide-step">
+            <span class="guide-step-num" aria-hidden="true">2</span>
+            <div>
+              <strong>篩選目標校系</strong>
+              <p>可輸入「包含／排除關鍵字」（空格分隔多詞，支援台／臺），並點選公私立、地區與學群標籤。標籤支援<strong>三態（保留 → 扣除 → 取消）</strong>、<strong>連續保留 ✓</strong> 與<strong>連續扣除 ✕</strong> 三種模式；手機版請點底部「篩選條件」按鈕。</p>
+            </div>
+          </li>
+          <li class="guide-step">
+            <span class="guide-step-num" aria-hidden="true">3</span>
+            <div>
+              <strong>判讀落點與查看明細</strong>
+              <p>切換上方分頁快速檢視各落點層級；展開卡片「逐關換算明細與歷年對照」可了解難度平移與瓶頸科目，點擊「科系詳情」可查看白話百科與分組比較。</p>
+            </div>
+          </li>
+          <li class="guide-step">
+            <span class="guide-step-num" aria-hidden="true">4</span>
+            <div>
+              <strong>排定 6 志願與列印報告</strong>
+              <p>點選「+ 加入志願」（最多 6 個），於右側（手機點底部「我的志願」）使用「推薦排序」與二階撞期檢查，完成後點右上角「列印報告」即可另存 A4 PDF。</p>
+            </div>
+          </li>
+        </ol>
+
+        <h3 class="guide-section-title">落點分級燈號說明</h3>
+        <div class="guide-legend">
+          <div class="guide-legend-item">
+            <span class="tier-badge dream">🟠 夢幻衝刺</span>
+            <span>略低於歷年門檻，適合用來衝刺理想校系。</span>
+          </div>
+          <div class="guide-legend-item">
+            <span class="tier-badge stable">🔵 穩健落點</span>
+            <span>接近或略高於歷年門檻，建議作為主力志願。</span>
+          </div>
+          <div class="guide-legend-item">
+            <span class="tier-badge safe">🟢 安全保底</span>
+            <span>明顯高於歷年門檻，有助降低落榜風險。</span>
+          </div>
+          <div class="guide-legend-item">
+            <span class="tier-badge changed">⚠️ 制度異動</span>
+            <span>116 與 115 的考科、倍率或名額大幅變動，或為新設無歷史校系，須謹慎參考。</span>
+          </div>
+          <div class="guide-legend-item">
+            <span class="tier-badge high_risk">⚫ 高風險／未過</span>
+            <span>未達檢定標準或距離門檻較遠；預設不顯示在「全部建議」，可勾選顯示或切至該分頁查看。</span>
+          </div>
+        </div>
+
+        <h3 class="guide-section-title">表頭其他按鈕功能</h3>
+        <ul class="guide-tools-list">
+          <li><strong>資料來源設定</strong>：預設使用內建 116 公開資料包；若你有自建 Google Sheets + GAS，可貼上網址同步最新校系與五標。</li>
+          <li><strong>匯出備份／匯入</strong>：將成績、篩選條件與 6 志願下載成 <code>.json</code> 檔，方便跨電腦或手機還原。</li>
+          <li><strong>列印報告</strong>：會先自動預載志願校系的百科內容，再產生排版完整的 A4 分析報告（建議代替直接按 <code>Ctrl+P</code>）。</li>
+        </ul>
+
+        <details class="guide-tips-details">
+          <summary>重要觀念提醒（志願順序、免到場與試算基準）</summary>
+          <ul>
+            <li><strong>一階 vs 二階志願順序</strong>：一階報名 6 校系不分順序；「推薦排序」依門檻高→低排列方便檢視組合健康度，但 <strong>6 月二階放榜登記最終志願序時，請務必改依「最想念的順序」排列</strong>（勿將保底校放第 1 志願）。</li>
+            <li><strong>免到場／自由參加</strong>：這類校系通常仍須完成二階報名繳費與書審資料上傳，並非免報名。</li>
+            <li><strong>試算資料基準</strong>：116 學測放榜前若暫沿用 115 正式統計基準試算，實際考科、篩選倍率與二階日期請以大學甄選入學委員會公告之 116 正式簡章為準。</li>
+          </ul>
+        </details>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="btnGuideGotIt" data-close-modal="guideModalBackdrop">我知道了，開始使用</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 資料來源設定彈窗（GAS API） -->
+  <div class="modal-backdrop no-print" id="dataModalBackdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="dataModalTitle">
+      <div class="modal-header">
+        <h2 id="dataModalTitle">資料來源設定（Google Sheets + GAS）</h2>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="dataModalBackdrop">關閉</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          未設定時會自動使用內建 116 學年度 2,008 校系資料；貼上 Google Apps Script Web App 網址後，即可跨地點同步你在 Google Sheets 更新的最新校系與五標資料。
+        </p>
+        <div class="field">
+          <label for="gasUrlInput">GAS Web App URL（只讀 JSON API）</label>
+          <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/xxxxx/exec">
+        </div>
+        <div class="data-status-box" id="dataModalStatus"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="btnUseSampleData">切回內建範本</button>
+        <button type="button" class="btn btn-secondary" id="btnForceSyncGas">強制重新抓取</button>
+        <button type="button" class="btn btn-primary" id="btnSaveAndSyncGas">儲存並同步</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 破壞性操作確認彈窗（取代 alert / confirm） -->
+  <div class="modal-backdrop no-print" id="confirmModalBackdrop" hidden>
+    <div class="modal-dialog modal-sm" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+      <div class="modal-header">
+        <h2 id="confirmModalTitle">請確認操作</h2>
+      </div>
+      <div class="modal-body">
+        <p id="confirmModalMessage"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="btnConfirmCancel">取消</button>
+        <button type="button" class="btn btn-danger" id="btnConfirmOk">確定執行</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 科系詳情抽屜（桌機右側滑出／手機 Bottom Sheet） -->
+  <div class="drawer-backdrop no-print" id="deptDetailBackdrop" hidden>
+    <div class="detail-drawer" role="dialog" aria-modal="true" aria-labelledby="deptDetailTitle">
+      <div class="drawer-header">
+        <div>
+          <div class="drawer-badges" id="deptDetailBadges"></div>
+          <h2 id="deptDetailTitle">科系詳情</h2>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseDeptDetail">關閉</button>
+      </div>
+      <div class="drawer-body" id="deptDetailBody"></div>
+      <div class="drawer-footer" id="deptDetailFooter"></div>
+    </div>
+  </div>
+
+  <!-- 非阻斷式 Toast 容器 -->
+  <div class="toast-container no-print" id="toastContainer" aria-live="polite"></div>
+
+  <!-- 經典 script defer 依序載入，完整支援本機 file:// 直接雙擊開啟 -->
+  <script defer src="data/sample-data.js"></script>
+  <script defer src="data/encyclopedia/index.js"></script>
+  <script defer src="js/encyclopedia.js"></script>
+  <script defer src="js/engine.js"></script>
+  <script defer src="js/wishlist.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

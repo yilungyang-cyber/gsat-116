@@ -338,14 +338,18 @@
   /**
    * 建構專屬 6 志願 A4 列印報告資料模型（純函式、無 DOM 依賴，利於單元測試）
    * detailsByCode[code]：物件=已載入百科；null=確認尚未建檔；undefined=分片尚未預載
+   * exploration（可選）：若傳入且具備可比對之興趣／探索結果，自動附加 explorationFit 摘要
    */
-  function buildPrintReportData(evalItems, detailsByCode, encIndex) {
+  function buildPrintReportData(evalItems, detailsByCode, encIndex, exploration) {
     var list = Array.isArray(evalItems) ? evalItems.slice(0, MAX_WISHLIST) : [];
     var dMap = detailsByCode && typeof detailsByCode === 'object' ? detailsByCode : {};
     var depts = list.map(function (x) { return x.dept; });
     var health = assessPortfolioHealth(list);
     var conflictResult = checkExamConflicts(depts);
     var exclusionAlerts = checkMutualExclusions(depts, encIndex);
+    var explorationFit = (NS.Exploration && typeof NS.Exploration.summarizeWishlistFit === 'function')
+      ? NS.Exploration.summarizeWishlistFit(list, exploration)
+      : null;
     var hasUnloadedChunk = false;
 
     var entries = list.map(function (item, idx) {
@@ -374,6 +378,7 @@
       conflicts: conflictResult.conflicts,
       timeline: conflictResult.timeline,
       exclusionAlerts: exclusionAlerts,
+      explorationFit: explorationFit,
       hasUnloadedChunk: hasUnloadedChunk,
       entries: entries
     };

@@ -28,13 +28,14 @@
         </div>
       </div>
       <div class="header-actions">
-        <button type="button" class="btn btn-ghost btn-guide" id="btnOpenGuide" title="第一次使用？點此查看操作步驟與說明" aria-haspopup="dialog" aria-controls="guideModalBackdrop">
+        <button type="button" class="btn btn-guide" id="btnOpenGuide" title="第一次使用？點此查看操作步驟與說明" aria-haspopup="dialog" aria-controls="guideModalBackdrop">
           <svg class="btn-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="9"/>
             <path d="M9.6 9.3a2.6 2.6 0 0 1 4.9.9c0 1.7-2.5 2.1-2.5 3.6"/>
             <circle cx="12" cy="17.2" r=".6" fill="currentColor" stroke="none"/>
           </svg>
-          使用說明
+          <span>使用說明</span>
+          <span class="guide-first-badge" id="guideFirstBadge" hidden>首次必看</span>
         </button>
         <button type="button" class="btn btn-secondary" id="btnOpenDataModal" title="設定 Google Sheets GAS API 同步來源">
           <svg class="btn-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -112,9 +113,75 @@
         <!-- 由 app.js 動態渲染 -->
       </section>
 
-      <!-- 桌機版多功能篩選器（手機版改用 FAB + Bottom Sheet） -->
-      <section class="card filter-card desktop-only no-print" aria-label="校系篩選條件">
-        <div class="filter-row filter-row-keywords" id="desktopFilterContainer">
+      <!-- 生涯探索導航（預設收合，暖米金引導卡，桌機與手機皆可用） -->
+      <details class="card exploration-card no-print" id="explorationPanel">
+        <summary class="exploration-summary">
+          <div class="exploration-summary-main">
+            <span class="exploration-summary-title">探索導航｜帶入校內測驗結果</span>
+            <span class="exploration-summary-sub">想了解自己適合什麼科系？帶入輔導室測驗找方向（已確定領域可略過）</span>
+          </div>
+          <div class="exploration-summary-right">
+            <span class="exploration-summary-meta" id="explorationSummaryMeta">未設定</span>
+            <span class="summary-toggle-pill is-gold" id="explorationToggleLabel">展開探索 ▾</span>
+          </div>
+        </summary>
+        <div class="exploration-body">
+          <p class="exploration-lead">請直接對照學校輔導室發放的測驗報告勾選結果（非線上測驗）；所有選擇僅暫存於本機瀏覽器，不會上傳至任何伺服器。</p>
+
+          <div class="exploration-tabs" role="tablist" aria-label="探索導航測驗項目">
+            <button type="button" class="exp-tab-btn is-active" role="tab" aria-selected="true" data-exp-tab="holland">興趣代碼</button>
+            <button type="button" class="exp-tab-btn" role="tab" aria-selected="false" data-exp-tab="aptitude">多元性向</button>
+            <button type="button" class="exp-tab-btn" role="tab" aria-selected="false" data-exp-tab="groups">學系探索</button>
+          </div>
+
+          <div class="exp-tab-panel" data-exp-panel="holland">
+            <p class="exp-panel-hint">依報告順序點選 1～3 碼（第 1 碼為主碼權重最高，再依序為次碼、輔碼；再點一次可取消）。</p>
+            <div class="exp-order-readout" id="expHollandOrder">已選代碼：尚未選取</div>
+            <div class="exp-holland-grid" id="expHollandGrid"></div>
+            <label class="toggle-item exp-flat-toggle">
+              <input type="checkbox" id="expFlatProfile">
+              <span>各型分數很接近（平坦型）— 勾選時顯示廣泛探索建議，不建議硬篩</span>
+            </label>
+          </div>
+
+          <div class="exp-tab-panel" data-exp-panel="aptitude" hidden>
+            <p class="exp-panel-hint">勾選報告中較突出的 2～3 項優勢向度（最多 3 項），系統會自動與興趣代碼產生跨領域提示。</p>
+            <div class="exp-aptitude-grid" id="expAptitudeGrid"></div>
+          </div>
+
+          <div class="exp-tab-panel" data-exp-panel="groups" hidden>
+            <p class="exp-panel-hint">大學學系探索量表（高三直通）：直接複選對應的學群，會優先標記為「✦ 符合探索」。</p>
+            <div class="chip-list exp-group-grid" id="expGroupGrid"></div>
+          </div>
+
+          <div class="exp-result-card" id="expResultBox" hidden></div>
+
+          <div class="exp-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="btnApplyExplorationGroups">套用到學群篩選</button>
+            <button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="btnClearExploration">清除測驗結果</button>
+          </div>
+
+          <p class="exp-footnote">
+            本區僅協助將學校輔導室測驗結果對應至學群，非正式測驗；高一結果可能隨修課改變，建議搭配科系百科綜合判斷。
+            也可搭配大考中心「<a href="https://collego.edu.tw/" target="_blank" rel="noopener noreferrer">ColleGo! 大學選才與高中育才輔助系統</a>」深入查詢學群與學類介紹。
+          </p>
+        </div>
+      </details>
+
+      <!-- 桌機版多功能篩選器（預設收合，手機版改用 FAB + Bottom Sheet） -->
+      <details class="card filter-card filter-collapsible desktop-only no-print" id="desktopFilterPanel" aria-label="校系篩選條件">
+        <summary class="filter-summary">
+          <div class="filter-summary-main">
+            <span class="filter-summary-title">篩選條件</span>
+            <span class="filter-summary-sub">關鍵字、公私立、地區、學群、免到場、特殊組別</span>
+          </div>
+          <div class="filter-summary-right">
+            <span class="filter-summary-meta" id="desktopFilterMeta">全部顯示</span>
+            <span class="summary-toggle-pill" id="desktopFilterToggleLabel">展開篩選 ▾</span>
+          </div>
+        </summary>
+        <div class="filter-collapsible-body">
+          <div class="filter-row filter-row-keywords" id="desktopFilterContainer">
           <div class="field field-grow">
             <label for="filterKeyword">包含關鍵字（空格可分隔多詞，支援 台／臺）</label>
             <input type="search" id="filterKeyword" placeholder="例如：台大 資工">
@@ -179,12 +246,24 @@
             <input type="checkbox" id="filterShowHidden">
             <span>在「全部建議」一併顯示極高風險／未過檢定</span>
           </label>
+          <label class="special-track-select-wrap" for="filterSpecialTrackMode">
+            <span class="special-track-select-label">特殊身分組：</span>
+            <select id="filterSpecialTrackMode" class="sort-select special-track-select">
+              <option value="all">全部顯示</option>
+              <option value="hide_restricted">隱藏扶弱／特定身分組（一般生推薦）</option>
+              <option value="only_restricted">僅看扶弱／特定身分組</option>
+            </select>
+          </label>
           <button type="button" class="btn btn-ghost btn-sm" id="btnClearFilters">清除全部篩選</button>
         </div>
-      </section>
+        </div>
+      </details>
 
       <!-- 已套用篩選條件摘要列（桌機與手機皆可見，點擊即可移除單一條件） -->
       <div class="active-filters-bar no-print" id="activeFiltersBar" hidden></div>
+
+      <!-- 探索導航柔和狀態提示（未設定測驗結果時隱藏） -->
+      <div class="exploration-status-bar no-print" id="explorationStatusBar" hidden></div>
 
       <!-- 結果分頁與清單 -->
       <section class="results-section" aria-label="落點預測結果">
@@ -365,6 +444,14 @@
           <input type="checkbox" id="mFilterShowHidden">
           <span>在「全部建議」顯示高風險／未過檢定</span>
         </label>
+        <div class="field">
+          <label for="mFilterSpecialTrackMode">特殊身分組顯示方式</label>
+          <select id="mFilterSpecialTrackMode">
+            <option value="all">全部顯示</option>
+            <option value="hide_restricted">隱藏扶弱／特定身分組（一般生推薦）</option>
+            <option value="only_restricted">僅看扶弱／特定身分組</option>
+          </select>
+        </div>
       </div>
       <div class="sheet-footer">
         <button type="button" class="btn btn-secondary" id="btnMobileClearFilters">清除全部</button>
@@ -396,6 +483,11 @@
         <p class="guide-intro">
           本工具協助你模擬 <strong>116 學年度大學申請入學</strong>的一階落點、篩選理想校系並檢查 6 志願二階是否撞期。所有個人級分與志願<strong>僅暫存於本機瀏覽器</strong>，不會上傳至任何伺服器。
         </p>
+
+        <div class="guide-reset-notice" role="note">
+          <div class="guide-reset-notice-title">開始前小提醒</div>
+          <p>由於本工具會自動將上次輸入的級分、篩選、探索測驗與志願暫存於本機瀏覽器，每次開始新的試算前，建議先重設資料再輸入（若需保留先前的志願紀錄，請先使用「匯出備份」）。</p>
+        </div>
 
         <h3 class="guide-section-title">快速上手 4 步驟</h3>
         <ol class="guide-steps">
@@ -469,7 +561,8 @@
           </ul>
         </details>
       </div>
-      <div class="modal-footer">
+      <div class="modal-footer guide-modal-footer">
+        <button type="button" class="btn btn-secondary btn-danger-text" id="btnGuideResetAll">全部重設並開始</button>
         <button type="button" class="btn btn-primary" id="btnGuideGotIt" data-close-modal="guideModalBackdrop">我知道了，開始使用</button>
       </div>
     </div>
@@ -539,6 +632,8 @@
   <script defer src="data/encyclopedia/index.js"></script>
   <script defer src="js/encyclopedia.js"></script>
   <script defer src="js/engine.js"></script>
+  <script defer src="js/special-tracks.js"></script>
+  <script defer src="js/exploration.js"></script>
   <script defer src="js/wishlist.js"></script>
   <script defer src="js/storage.js"></script>
   <script defer src="js/app.js"></script>

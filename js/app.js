@@ -7,6 +7,8 @@
 
   var NS = window.GSAT116;
   var Engine = NS.Engine;
+  var SpecialTracks = NS.SpecialTracks;
+  var Exploration = NS.Exploration;
   var Wishlist = NS.Wishlist;
   var Storage = NS.Storage;
   var Encyclopedia = NS.Encyclopedia;
@@ -258,10 +260,24 @@
     if (f.onlyNoExam) {
       pills.push({ kind: 'inc', dim: 'onlyNoExam', val: '', text: '僅看免到場／自由參加' });
     }
+    if (f.specialTrackMode && f.specialTrackMode !== 'all') {
+      pills.push({
+        kind: f.specialTrackMode === 'hide_restricted' ? 'exc' : 'inc',
+        dim: 'specialTrackMode',
+        val: f.specialTrackMode,
+        text: f.specialTrackMode === 'hide_restricted' ? '隱藏扶弱／特定身分組' : '僅看扶弱／特定身分組'
+      });
+    }
 
     var mCountEl = el('mobileFilterCount');
     if (mCountEl) {
       mCountEl.textContent = pills.length > 0 ? ' (' + pills.length + ')' : '';
+    }
+
+    var dMetaEl = el('desktopFilterMeta');
+    if (dMetaEl) {
+      dMetaEl.textContent = pills.length > 0 ? ('已套用 ' + pills.length + ' 項') : '全部顯示';
+      dMetaEl.classList.toggle('has-filters', pills.length > 0);
     }
 
     var bar = el('activeFiltersBar');
@@ -298,6 +314,7 @@
     else if (dim === 'onlyChanged') f.onlyChanged = false;
     else if (dim === 'changeDirection') f.changeDirection = '';
     else if (dim === 'onlyNoExam') f.onlyNoExam = false;
+    else if (dim === 'specialTrackMode') f.specialTrackMode = 'all';
     else {
       var pair = getDimArrays(dim);
       pair.inc = pair.inc.filter(function (v) { return v !== val; });
@@ -422,6 +439,11 @@
     el('mFilterOnlyNoExam').checked = !!f.onlyNoExam;
     el('filterShowHidden').checked = !!f.showHidden;
     el('mFilterShowHidden').checked = !!f.showHidden;
+    var stSel = el('filterSpecialTrackMode');
+    var mStSel = el('mFilterSpecialTrackMode');
+    var stMode = f.specialTrackMode || 'all';
+    if (stSel) stSel.value = stMode;
+    if (mStSel) mStSel.value = stMode;
     renderAllFilterChips();
   }
 
@@ -521,7 +543,53 @@
 
   /* ---------- 篩選與統計 ---------- */
   function matchesFilters(item) {
-    return Engine.matchesFilters(item, state.filters);
+    if (!Engine.matchesFilters(item, state.filters)) return false;
+    if (SpecialTracks && state.filters.specialTrackMode && state.filters.specialTrackMode !== 'all') {
+      var d = item && item.dept ? item.dept : item;
+      var entry = (Encyclopedia && d && d.dept_code) ? Encyclopedia.getIndexEntry(d.dept_code) : null;
+      if (!SpecialTracks.matchesSpecialTrackFilter(d, state.filters.specialTrackMode, entry)) return false;
+    }
+    return true;
+  }
+
+  function renderSpecialTrackBadgeHtml(dept, entry) {
+    if (!SpecialTracks || !dept) return '';
+    var info = SpecialTracks.inspectSpecialTrack(dept, entry);
+    if (!info) return '';
+    return '<span class="special-track-pill cat-' + escapeHtml(info.category) + '" title="' + escapeHtml(info.trackName + '：' + info.summary) + '">' +
+      escapeHtml(info.badgeLabel) + '</span>';
+  }
+
+  function renderSpecialTrackCardHtml(dept, entry, cacUrl) {
+    if (!SpecialTracks || !dept) return '';
+    var info = SpecialTracks.inspectSpecialTrack(dept, entry);
+    if (!info) return '';
+    var extraLine = (info.extraTracks && info.extraTracks.length > 0)
+      ? '<p><strong>併屬組別：</strong>' + escapeHtml(info.extraTracks.map(function (t) { return t.trackName; }).join('、')) + '</p>'
+      : '';
+    var urlLine = cacUrl
+      ? ' <a href="' + escapeHtml(cacUrl) + '" target="_blank" rel="noopener noreferrer">查閱 116 官方分則 ↗</a>'
+      : '';
+    return (
+      '<div class="special-track-card cat-' + escapeHtml(info.category) + '">' +
+        '<div class="special-track-card-head">' +
+          '<span class="special-track-pill cat-' + escapeHtml(info.category) + '">' + escapeHtml(info.badgeLabel) + '</span>' +
+          '<strong>特殊招生組別資格說明｜' + escapeHtml(info.trackName) + '</strong>' +
+        '</div>' +
+        '<p>' + escapeHtml(info.summary) + '</p>' +
+        extraLine +
+        '<p><strong>常見資格門檻：</strong>' + escapeHtml(info.eligibility) + '</p>' +
+        '<p><strong>風險與提醒：</strong>' + escapeHtml(info.riskNote) + '</p>' +
+        '<p class="special-track-verify">' + escapeHtml(info.verifyHint) + urlLine + '</p>' +
+      '</div>'
+    );
+  }
+
+  function renderSpecialTrackWishlistNoteHtml(items) {
+    if (!SpecialTracks || !Array.isArray(items) || items.length === 0) return '';
+    var cnt = SpecialTracks.countRestrictedInList(items, Encyclopedia ? Encyclopedia.getIndex() : null);
+    if (cnt <= 0) return '';
+    return '<div class="health-special-warn"><strong>⚠ 特殊身分／扶弱提醒：</strong>已選入特殊身分／扶弱專組（' + cnt + ' 個），請務必確認符合簡章資格證明，避免審查不符浪費志願。</div>';
   }
 
   function renderStats(filteredAll) {
@@ -879,6 +947,18 @@
       }
 
       var hasEncyc = !!(Encyclopedia && Encyclopedia.getIndexEntry(d.dept_code));
+      var encEntry = Encyclopedia ? Encyclopedia.getIndexEntry(d.dept_code) : null;
+      var specialBadgeHtml = renderSpecialTrackBadgeHtml(d, encEntry);
+
+      var expMatch = (Exploration && typeof Exploration.matchDeptExploration === 'function')
+        ? Exploration.matchDeptExploration(d, state.exploration)
+        : null;
+      var expBadgeHtml = '';
+      if (expMatch) {
+        var expCls = 'meta-pill explore-badge' +
+          (expMatch.kind === 'explore' ? ' is-explore' : (expMatch.kind === 'interest_secondary' ? ' is-secondary' : ''));
+        expBadgeHtml = '<span class="' + expCls + '" title="' + escapeHtml(expMatch.tooltip) + '">' + escapeHtml(expMatch.label) + '</span>';
+      }
 
       var thresholdText = formatThresholdSummary(item);
 
@@ -891,6 +971,8 @@
               '<div class="dept-badges">' +
                 '<span class="tier-badge ' + item.tier + '">' + item.tierMeta.icon + ' ' + escapeHtml(item.tierMeta.label) + '</span>' +
                 changeBadge +
+                specialBadgeHtml +
+                expBadgeHtml +
                 '<span class="meta-pill">' + escapeHtml(d.public_private) + ' · ' + escapeHtml(d.region) + '</span>' +
                 '<span class="meta-pill">' + escapeHtml(d.study_group) + '</span>' +
                 (d.special_flag ? '<span class="meta-pill special">特殊組：' + escapeHtml(d.special_flag) + '</span>' : '') +
@@ -1097,11 +1179,21 @@
     renderWishlistPanels();
   }
 
+  function renderExplorationFitHtml(fit) {
+    if (!fit) return '';
+    return '<div class="health-exp-fit"><strong>✦ 探索吻合分佈：</strong>' + escapeHtml(fit.text) + '</div>';
+  }
+
   function buildWishlistInnerHtml(items, health, conflictResult) {
+    var expFit = (Exploration && typeof Exploration.summarizeWishlistFit === 'function')
+      ? Exploration.summarizeWishlistFit(items, state.exploration)
+      : null;
     var healthHtml =
       '<div class="health-box ' + health.status + '">' +
         '<strong>組合健康度：' + escapeHtml(health.label) + '</strong>' +
         '<ul>' + health.tips.map(function (t) { return '<li>' + escapeHtml(t) + '</li>'; }).join('') + '</ul>' +
+        renderExplorationFitHtml(expFit) +
+        renderSpecialTrackWishlistNoteHtml(items) +
       '</div>';
 
     var listHtml = items.length === 0
@@ -1320,6 +1412,10 @@
         if (specials.indexOf(elLabel) === -1) specials.push(elLabel);
       }
 
+      var encIdxEntry = Encyclopedia ? Encyclopedia.getIndexEntry(d.dept_code) : null;
+      var printSpecialBadge = renderSpecialTrackBadgeHtml(d, encIdxEntry);
+      var printSpecialCard = renderSpecialTrackCardHtml(d, encIdxEntry, '');
+
       var groupHtml = '';
       if (gi.has_group || gi.enroll_restriction || (gi.sibling_codes && gi.sibling_codes.length > 0)) {
         var exclLine = (gi.mutual_exclusion_codes && gi.mutual_exclusion_codes.length > 0)
@@ -1357,6 +1453,7 @@
       var sourcesText = (detail.provenance && Array.isArray(detail.provenance.sources)) ? detail.provenance.sources.join('｜') : '';
 
       bodyHtml =
+        printSpecialCard +
         '<div class="print-positioning">「' + escapeHtml(detail.plain_positioning || '—') + '」</div>' +
         specialHtml +
         groupHtml +
@@ -1386,7 +1483,9 @@
       var noticeMsg = entry.detailStatus === 'unloaded'
         ? '此校系百科分片尚未預載（直接使用瀏覽器 Ctrl+P 觸發）。如需完整課程、分組與職涯解析，請改點頁面右上角「列印報告」按鈕自動預載後列印。'
         : '此校系尚未建置白話百科內容，已先呈現 116 官方主表之名額、檢定、倍率與二階日期摘要。';
+      var fallbackSpecialCard = renderSpecialTrackCardHtml(d, Encyclopedia ? Encyclopedia.getIndexEntry(d.dept_code) : null, '');
       bodyHtml =
+        fallbackSpecialCard +
         '<div class="print-inline-alert">' + escapeHtml(noticeMsg) + '</div>' +
         '<div class="print-sub-block"><div class="print-sub-title">116 官方分則摘要</div>' +
           '<p class="print-fallback-text">招生名額：' + escapeHtml(formatQuotaText(d, item.changeInfo.quotaDiffPct)) +
@@ -1404,6 +1503,7 @@
               '<div class="print-dept-badges">' +
                 '<span class="tier-badge ' + item.tier + '">' + item.tierMeta.icon + ' ' + escapeHtml(item.tierMeta.label) + '</span>' +
                 printChangeBadge +
+                renderSpecialTrackBadgeHtml(d, Encyclopedia ? Encyclopedia.getIndexEntry(d.dept_code) : null) +
                 '<span class="meta-pill">' + escapeHtml(d.public_private) + ' · ' + escapeHtml(d.region) + '</span>' +
                 '<span class="meta-pill">' + escapeHtml(d.study_group) + '</span>' +
                 (d.special_flag ? '<span class="meta-pill special">特殊組：' + escapeHtml(d.special_flag) + '</span>' : '') +
@@ -1437,7 +1537,7 @@
     var items = state.wishlistCodes.map(function (c) { return evalByCode[c]; }).filter(Boolean);
     updatePrintMetaInfo(items);
 
-    var report = Wishlist.buildPrintReportData(items, detailsByCode || {}, Encyclopedia ? Encyclopedia.getIndex() : null);
+    var report = Wishlist.buildPrintReportData(items, detailsByCode || {}, Encyclopedia ? Encyclopedia.getIndex() : null, state.exploration);
 
     if (report.isEmpty) {
       bodyEl.innerHTML =
@@ -1474,6 +1574,8 @@
       '<div class="health-box ' + health.status + '">' +
         '<strong>組合健康度：' + escapeHtml(health.label) + '</strong>' +
         '<ul>' + health.tips.map(function (t) { return '<li>' + escapeHtml(t) + '</li>'; }).join('') + '</ul>' +
+        renderExplorationFitHtml(report.explorationFit) +
+        renderSpecialTrackWishlistNoteHtml(items) +
       '</div>';
 
     var alertsParts = [];
@@ -1511,12 +1613,12 @@
         '</table>' +
         '<p class="print-concept-tip">💡 一階報名 6 校系不分順序；推薦排序先依「入學門檻高→低」排列，6 月二階放榜登記志願序時，請務必改依「最想念的順序」排列（切勿將保底校放第 1 志願）。</p>' +
       '</section>' +
-      '<section class="print-section">' +
+      '<section class="print-section print-section-conflicts">' +
         '<h2 class="print-section-title">二、二階撞期、分組互斥警示與時間軸</h2>' +
         alertsParts.join('') +
         '<ul class="timeline-list print-timeline">' + timelineHtml + '</ul>' +
       '</section>' +
-      '<section class="print-section">' +
+      '<section class="print-section print-section-details">' +
         '<h2 class="print-section-title">三、各志願校系詳情解析（依志願 1～' + report.total + ' 依序呈現）</h2>' +
         '<div class="print-detail-list">' + detailCardsHtml + '</div>' +
       '</section>' +
@@ -1602,10 +1704,444 @@
     var filteredAll = lastEval.results.filter(matchesFilters);
     // 統計卡片與分頁數字先排除 changeDirection 篩選，避免切換「利多／風險／改科目」時主層級數字跳零
     var baseFilters = Object.assign({}, state.filters, { changeDirection: '' });
-    var statsSource = lastEval.results.filter(function (it) { return Engine.matchesFilters(it, baseFilters); });
+    var statsSource = lastEval.results.filter(function (it) {
+      if (!Engine.matchesFilters(it, baseFilters)) return false;
+      if (SpecialTracks && baseFilters.specialTrackMode && baseFilters.specialTrackMode !== 'all') {
+        var d = it && it.dept ? it.dept : it;
+        var entry = (Encyclopedia && d && d.dept_code) ? Encyclopedia.getIndexEntry(d.dept_code) : null;
+        if (!SpecialTracks.matchesSpecialTrackFilter(d, baseFilters.specialTrackMode, entry)) return false;
+      }
+      return true;
+    });
     renderStats(statsSource);
+    renderExplorationStatusBar();
+    renderExplorationPanel();
     updateTabsAndResults(statsSource);
     renderWishlistPanels();
+  }
+
+  /* ---------- 生涯探索導航面板互動 ---------- */
+  function renderExplorationStatusBar() {
+    var bar = el('explorationStatusBar');
+    if (!bar || !Exploration) return;
+    var text = Exploration.getStatusBannerText(state.exploration);
+    if (!text) {
+      bar.hidden = true;
+      bar.textContent = '';
+      return;
+    }
+    bar.hidden = false;
+    bar.textContent = '✦ ' + text;
+  }
+
+  function renderExplorationPanel() {
+    if (!Exploration) return;
+    var ex = Exploration.normalizeExploration(state.exploration);
+    state.exploration = ex;
+
+    var rec = Exploration.getRecommendedGroups(ex);
+    var active = Exploration.hasActiveExploration(ex);
+
+    // 摘要標籤
+    var metaEl = el('explorationSummaryMeta');
+    if (metaEl) {
+      var parts = [];
+      if (ex.hollandCodes.length > 0) parts.push('興趣 ' + ex.hollandCodes.join(''));
+      else if (ex.flatProfile) parts.push('平坦型');
+      if (ex.aptitudes.length > 0) parts.push('性向 ' + ex.aptitudes.length + ' 項');
+      if (ex.explorationGroups.length > 0) parts.push('探索 ' + ex.explorationGroups.length + ' 學群');
+      metaEl.textContent = parts.length > 0 ? parts.join(' · ') : '未設定';
+      metaEl.classList.toggle('is-active', active);
+    }
+    syncExplorationToggleLabel();
+
+    // Holland 代碼區
+    var orderEl = el('expHollandOrder');
+    if (orderEl) {
+      if (ex.hollandCodes.length === 0) {
+        orderEl.textContent = '已選代碼：尚未選取（可依序點選 1～3 碼）';
+      } else {
+        var rankLabels = ['主碼', '次碼', '輔碼'];
+        orderEl.textContent = '已選代碼：' + ex.hollandCodes.map(function (c, i) {
+          return rankLabels[i] + ' ' + c + '（' + Exploration.HOLLAND_META[c].name + '）';
+        }).join(' → ');
+      }
+    }
+
+    var hollandGrid = el('expHollandGrid');
+    if (hollandGrid) {
+      var rLabels = ['主碼', '次碼', '輔碼'];
+      hollandGrid.innerHTML = Exploration.HOLLAND_CODES.map(function (code) {
+        var m = Exploration.HOLLAND_META[code];
+        var idx = ex.hollandCodes.indexOf(code);
+        var sel = idx !== -1;
+        return (
+          '<button type="button" class="exp-holland-btn' + (sel ? ' is-selected' : '') + '" data-exp-holland="' + code + '" aria-pressed="' + (sel ? 'true' : 'false') + '">' +
+            '<div class="exp-holland-head">' +
+              '<span class="exp-holland-code">' + code + ' ' + escapeHtml(m.name) + '</span>' +
+              (sel ? '<span class="exp-holland-rank">' + (idx + 1) + ' ' + rLabels[idx] + '</span>' : '') +
+            '</div>' +
+            '<span class="exp-holland-desc">' + escapeHtml(m.desc) + '</span>' +
+          '</button>'
+        );
+      }).join('');
+      hollandGrid.querySelectorAll('[data-exp-holland]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          toggleHollandCode(btn.getAttribute('data-exp-holland'));
+        });
+      });
+    }
+
+    var flatCb = el('expFlatProfile');
+    if (flatCb) flatCb.checked = !!ex.flatProfile;
+
+    // 多元性向優勢區
+    var aptGrid = el('expAptitudeGrid');
+    if (aptGrid) {
+      aptGrid.innerHTML = Exploration.APTITUDE_DIMENSIONS.map(function (dim) {
+        var checked = ex.aptitudes.indexOf(dim.key) !== -1;
+        return (
+          '<label class="exp-apt-item' + (checked ? ' is-checked' : '') + '">' +
+            '<input type="checkbox" data-exp-apt="' + escapeHtml(dim.key) + '"' + (checked ? ' checked' : '') + '>' +
+            '<span class="exp-apt-label"><strong>' + escapeHtml(dim.key) + '</strong><span>' + escapeHtml(dim.hint) + '</span></span>' +
+          '</label>'
+        );
+      }).join('');
+      aptGrid.querySelectorAll('[data-exp-apt]').forEach(function (cb) {
+        cb.addEventListener('change', function () {
+          toggleAptitude(cb.getAttribute('data-exp-apt'), cb);
+        });
+      });
+    }
+
+    // 大學學系探索量表（高三直通）
+    var groupGrid = el('expGroupGrid');
+    if (groupGrid) {
+      groupGrid.innerHTML = Exploration.STUDY_GROUPS.map(function (g) {
+        var checked = ex.explorationGroups.indexOf(g) !== -1;
+        return (
+          '<button type="button" class="filter-chip' + (checked ? ' is-exp-selected' : '') + '" data-exp-group="' + escapeHtml(g) + '" aria-pressed="' + (checked ? 'true' : 'false') + '">' +
+            (checked ? '✦ ' : '') + escapeHtml(g) +
+          '</button>'
+        );
+      }).join('');
+      groupGrid.querySelectorAll('[data-exp-group]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          toggleExplorationGroup(btn.getAttribute('data-exp-group'));
+        });
+      });
+    }
+
+    // ✦ 綜合探索分析結果卡片
+    var resBox = el('expResultBox');
+    if (resBox) {
+      if (!active) {
+        resBox.hidden = true;
+        resBox.innerHTML = '';
+      } else {
+        var allEvalItems = (lastEval && Array.isArray(lastEval.results)) ? lastEval.results : [];
+        var scoresEntered = Exploration.hasUserScores(state.scores);
+        var targetGroupList = rec.primaryGroups.concat(rec.secondaryGroups);
+        var groupStats = Exploration.computeGroupBreakdown(allEvalItems, targetGroupList);
+
+        var sourceChips = [];
+        if (ex.hollandCodes.length > 0) sourceChips.push('興趣 ' + ex.hollandCodes.join(''));
+        if (ex.flatProfile) sourceChips.push('平坦型');
+        if (ex.aptitudes.length > 0) sourceChips.push('性向 ' + ex.aptitudes.length + ' 項');
+        if (ex.explorationGroups.length > 0) sourceChips.push('探索 ' + ex.explorationGroups.length + ' 學群');
+
+        function renderGroupBtn(g, isPrimary) {
+          var st = groupStats[g] || { total: 0, fitCount: 0 };
+          var countLabel = scoresEntered
+            ? (st.fitCount > 0 ? ('穩健/安全 ' + st.fitCount + ' 系') : ('共 ' + st.total + ' 系'))
+            : ('共 ' + st.total + ' 系');
+          var titleText = scoresEntered
+            ? (g + '：共 ' + st.total + ' 系（穩健 ' + (st.stable || 0) + '／安全 ' + (st.safe || 0) + '／夢幻 ' + (st.dream || 0) + '），點擊直接篩選並捲動至結果區')
+            : (g + '：共 ' + st.total + ' 系，點擊直接篩選並捲動至結果區');
+          return (
+            '<button type="button" class="exp-group-btn ' + (isPrimary ? 'is-primary' : 'is-secondary') + '" data-exp-filter-group="' + escapeHtml(g) + '" title="' + escapeHtml(titleText) + '">' +
+              '<span class="exp-gb-name">' + escapeHtml(g) + '</span>' +
+              '<span class="exp-gb-count">' + escapeHtml(countLabel) + '</span>' +
+            '</button>'
+          );
+        }
+
+        var bodySections = [];
+
+        if (rec.primaryGroups.length > 0 || rec.secondaryGroups.length > 0) {
+          var grpHtml = '';
+          if (rec.primaryGroups.length > 0) {
+            grpHtml +=
+              '<div class="exp-result-section">' +
+                '<div class="exp-sub-label"><span>核心推薦學群</span><span class="exp-sub-hint">點選單一學群可直接篩選並跳至結果區</span></div>' +
+                '<div class="exp-group-btn-row">' +
+                  rec.primaryGroups.map(function (g) { return renderGroupBtn(g, true); }).join('') +
+                '</div>' +
+              '</div>';
+          }
+          if (rec.secondaryGroups.length > 0) {
+            grpHtml +=
+              '<div class="exp-result-section">' +
+                '<div class="exp-sub-label"><span>延伸潛力學群</span></div>' +
+                '<div class="exp-group-btn-row">' +
+                  rec.secondaryGroups.map(function (g) { return renderGroupBtn(g, false); }).join('') +
+                '</div>' +
+              '</div>';
+          }
+          bodySections.push(grpHtml);
+        }
+
+        if (rec.warnings.length > 0 || rec.insights.length > 0) {
+          bodySections.push(
+            '<div class="exp-advice-box">' +
+              (rec.warnings.length > 0
+                ? '<ul class="exp-warning-list">' + rec.warnings.map(function (w) { return '<li>' + escapeHtml(w) + '</li>'; }).join('') + '</ul>'
+                : '') +
+              (rec.insights.length > 0
+                ? '<ul class="exp-insight-list">' + rec.insights.map(function (ins) { return '<li>' + escapeHtml(ins) + '</li>'; }).join('') + '</ul>'
+                : '') +
+            '</div>'
+          );
+        }
+
+        // 代表探索校系快覽（4～6 張小卡，僅點擊時才延遲載入百科分片）
+        var sampleRes = Exploration.pickSampleDepartments(allEvalItems, ex, {
+          hasScores: scoresEntered,
+          limit: 6,
+          encIndex: Encyclopedia ? Encyclopedia.getIndex() : null
+        });
+        if (sampleRes.items.length > 0) {
+          var sampleCardsHtml = sampleRes.items.map(function (s) {
+            var d = s.dept;
+            var tierChip = (sampleRes.hasScores && s.tierMeta)
+              ? '<span class="tier-badge ' + escapeHtml(s.tier) + '">' + s.tierMeta.icon + ' ' + escapeHtml(s.tierMeta.short) + '</span>'
+              : '';
+            return (
+              '<button type="button" class="exp-sample-card" data-exp-open-detail="' + escapeHtml(d.dept_code) + '" title="點擊開啟科系詳情">' +
+                '<div class="exp-sample-top">' +
+                  tierChip +
+                  '<span class="meta-pill">' + escapeHtml(s.matchedGroup) + '</span>' +
+                '</div>' +
+                '<div class="exp-sample-name">' + escapeHtml(d.school_name) + ' ' + escapeHtml(d.dept_name) + '</div>' +
+                '<div class="exp-sample-foot">' +
+                  '<span>' + escapeHtml(d.public_private) + ' · ' + escapeHtml(d.region) + '</span>' +
+                  '<span class="exp-sample-cta">看詳情 →</span>' +
+                '</div>' +
+              '</button>'
+            );
+          }).join('');
+
+          bodySections.push(
+            '<div class="exp-result-section">' +
+              '<div class="exp-sub-label"><span>代表探索校系快覽（' + sampleRes.items.length + ' 校系）</span><span class="exp-sub-hint">點擊卡片可開啟科系詳情</span></div>' +
+              (!sampleRes.hasScores ? '<div class="exp-samples-note">輸入學測級分即可顯示你的落點層級</div>' : '') +
+              '<div class="exp-samples-grid">' + sampleCardsHtml + '</div>' +
+            '</div>'
+          );
+        }
+
+        resBox.hidden = false;
+        resBox.innerHTML =
+          '<div class="exp-result-head">' +
+            '<span class="exp-result-head-title">✦ 綜合探索分析結果</span>' +
+            '<div class="exp-result-sources">' +
+              sourceChips.map(function (c) { return '<span class="exp-src-chip">' + escapeHtml(c) + '</span>'; }).join('') +
+            '</div>' +
+          '</div>' +
+          '<div class="exp-result-body">' + bodySections.join('') + '</div>';
+
+        resBox.querySelectorAll('[data-exp-filter-group]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            applySingleExplorationGroup(btn.getAttribute('data-exp-filter-group'));
+          });
+        });
+        resBox.querySelectorAll('[data-exp-open-detail]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            openDeptDetail(btn.getAttribute('data-exp-open-detail'));
+          });
+        });
+      }
+    }
+
+    var applyBtn = el('btnApplyExplorationGroups');
+    if (applyBtn) {
+      applyBtn.disabled = rec.primaryGroups.length === 0 && rec.secondaryGroups.length === 0;
+    }
+    var clearBtn = el('btnClearExploration');
+    if (clearBtn) {
+      clearBtn.disabled = !active;
+    }
+  }
+
+  function applySingleExplorationGroup(group) {
+    if (!group || filterOptions.studyGroups.indexOf(group) === -1) return;
+    state.filters.studyGroupsInclude = [group];
+    state.filters.studyGroupsExclude = state.filters.studyGroupsExclude.filter(function (g) {
+      return g !== group;
+    });
+    renderAllFilterChips();
+    visibleLimit = PAGE_SIZE;
+    Storage.saveState(state);
+    recalculateAndRender();
+    showToast('已篩選學群「' + group + '」', 'success');
+
+    var target = el('explorationStatusBar');
+    if (!target || target.hidden) target = el('activeFiltersBar');
+    if (!target || target.hidden) target = el('tierTabs');
+    if (target && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function toggleHollandCode(code) {
+    var ex = Exploration.normalizeExploration(state.exploration);
+    var idx = ex.hollandCodes.indexOf(code);
+    if (idx !== -1) {
+      ex.hollandCodes.splice(idx, 1);
+    } else {
+      if (ex.hollandCodes.length >= Exploration.MAX_HOLLAND) {
+        showToast('興趣代碼最多選取 3 碼，請先點選取消其中一碼再更換。', 'warn');
+        return;
+      }
+      ex.hollandCodes.push(code);
+    }
+    state.exploration = ex;
+    Storage.saveState(state);
+    recalculateAndRender();
+  }
+
+  function toggleAptitude(dimKey, checkboxEl) {
+    var ex = Exploration.normalizeExploration(state.exploration);
+    var idx = ex.aptitudes.indexOf(dimKey);
+    if (checkboxEl.checked) {
+      if (idx === -1) {
+        if (ex.aptitudes.length >= Exploration.MAX_APTITUDES) {
+          checkboxEl.checked = false;
+          showToast('多元性向優勢建議勾選 2～3 項最突出者（最多 3 項）。', 'warn');
+          return;
+        }
+        ex.aptitudes.push(dimKey);
+      }
+    } else if (idx !== -1) {
+      ex.aptitudes.splice(idx, 1);
+    }
+    state.exploration = ex;
+    Storage.saveState(state);
+    recalculateAndRender();
+  }
+
+  function toggleExplorationGroup(group) {
+    var ex = Exploration.normalizeExploration(state.exploration);
+    var idx = ex.explorationGroups.indexOf(group);
+    if (idx !== -1) ex.explorationGroups.splice(idx, 1);
+    else ex.explorationGroups.push(group);
+    state.exploration = ex;
+    Storage.saveState(state);
+    recalculateAndRender();
+  }
+
+  function applyExplorationToFilters() {
+    if (!Exploration) return;
+    var rec = Exploration.getRecommendedGroups(state.exploration);
+    var target = (rec.primaryGroups.length > 0 ? rec.primaryGroups : rec.secondaryGroups).filter(function (g) {
+      return filterOptions.studyGroups.indexOf(g) !== -1;
+    });
+    if (target.length === 0) {
+      showToast('請先選取興趣代碼或學系探索學群，再套用到學群篩選。', 'warn');
+      return;
+    }
+    state.filters.studyGroupsInclude = target.slice();
+    state.filters.studyGroupsExclude = state.filters.studyGroupsExclude.filter(function (g) {
+      return target.indexOf(g) === -1;
+    });
+    renderAllFilterChips();
+    visibleLimit = PAGE_SIZE;
+    Storage.saveState(state);
+    recalculateAndRender();
+    showToast('已套用 ' + target.length + ' 個推薦學群至篩選器：' + target.join('、'), 'success');
+  }
+
+  function syncExplorationToggleLabel() {
+    var panel = el('explorationPanel');
+    var lbl = el('explorationToggleLabel');
+    if (!panel || !lbl || !Exploration) return;
+    if (panel.open) {
+      lbl.textContent = '收合 ▴';
+    } else if (Exploration.hasActiveExploration(state.exploration)) {
+      lbl.textContent = '編輯 ▾';
+    } else {
+      lbl.textContent = '展開探索 ▾';
+    }
+  }
+
+  function syncFilterToggleLabel() {
+    var panel = el('desktopFilterPanel');
+    var lbl = el('desktopFilterToggleLabel');
+    if (!panel || !lbl) return;
+    lbl.textContent = panel.open ? '收合 ▴' : '展開篩選 ▾';
+  }
+
+  function syncGuideButtonState() {
+    var btn = el('btnOpenGuide');
+    var badge = el('guideFirstBadge');
+    if (!btn || !badge || !Storage) return;
+    var unseen = !Storage.hasSeenGuide();
+    badge.hidden = !unseen;
+    btn.classList.toggle('is-first-visit', unseen);
+  }
+
+  function bindExplorationEvents() {
+    var panel = el('explorationPanel');
+    if (!panel || !Exploration) return;
+
+    panel.addEventListener('toggle', syncExplorationToggleLabel);
+    var filterPanel = el('desktopFilterPanel');
+    if (filterPanel) {
+      filterPanel.addEventListener('toggle', syncFilterToggleLabel);
+    }
+
+    panel.querySelectorAll('[data-exp-tab]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var target = btn.getAttribute('data-exp-tab');
+        panel.querySelectorAll('[data-exp-tab]').forEach(function (b) {
+          var isAct = b.getAttribute('data-exp-tab') === target;
+          b.classList.toggle('is-active', isAct);
+          b.setAttribute('aria-selected', isAct ? 'true' : 'false');
+        });
+        panel.querySelectorAll('[data-exp-panel]').forEach(function (p) {
+          p.hidden = p.getAttribute('data-exp-panel') !== target;
+        });
+      });
+    });
+
+    var flatCb = el('expFlatProfile');
+    if (flatCb) {
+      flatCb.addEventListener('change', function () {
+        var ex = Exploration.normalizeExploration(state.exploration);
+        ex.flatProfile = !!flatCb.checked;
+        state.exploration = ex;
+        Storage.saveState(state);
+        renderExplorationPanel();
+        recalculateAndRender();
+      });
+    }
+
+    var applyBtn = el('btnApplyExplorationGroups');
+    if (applyBtn) applyBtn.addEventListener('click', applyExplorationToFilters);
+
+    var clearBtn = el('btnClearExploration');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        if (!Exploration.hasActiveExploration(state.exploration)) return;
+        openConfirm('清除測驗結果', '確定要清除已填寫的興趣代碼、多元性向與學系探索學群嗎？', function () {
+          state.exploration = Exploration.getDefaultExploration();
+          Storage.saveState(state);
+          renderExplorationPanel();
+          recalculateAndRender();
+          showToast('已清除測驗結果', 'info');
+        });
+      });
+    }
   }
 
   /* ---------- 篩選雙向同步綁定 ---------- */
@@ -1649,6 +2185,7 @@
     bindPair('filterOnlyChanged', 'mFilterOnlyChanged', 'onlyChanged', true);
     bindPair('filterOnlyNoExam', 'mFilterOnlyNoExam', 'onlyNoExam', true);
     bindPair('filterShowHidden', 'mFilterShowHidden', 'showHidden', true);
+    bindPair('filterSpecialTrackMode', 'mFilterSpecialTrackMode', 'specialTrackMode', false);
 
     document.querySelectorAll('.mode-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -1766,6 +2303,7 @@
           var cacUrl = Encyclopedia.buildOfficialCacUrl(code);
           el('deptDetailBadges').innerHTML = '<span class="trust-badge needs_review">🟠 尚待建置白話百科</span>';
           el('deptDetailBody').innerHTML =
+            (mainDept ? renderSpecialTrackCardHtml(mainDept, idxEntry, cacUrl) : '') +
             '<div class="drawer-notice needs_review"><strong>此校系尚未建置白話百科內容：</strong>目前先呈現 116 主表中的官方名額、檢定、倍率與二階日期摘要，完整修課與分組規定請點擊下方官方分則連結查閱。</div>' +
             (mainDept ? renderCriteriaVisualPanel(mainDept, mainItem, { compact: false }) + buildDeptFactSummaryHtml(mainDept) : '<div class="empty-state">查無此代碼之主表資料。</div>');
           el('deptDetailFooter').innerHTML =
@@ -1821,7 +2359,9 @@
           );
         }
 
-        // 分組需求與差異提醒（置頂醒目呈現）
+        // 分組需求與差異提醒（置頂醒目呈現，命中特殊招生組別時自動補上資格說明卡）
+        var drawerCacUrl = detail.official_links.cac_detail_url || (isTechDemo ? '' : Encyclopedia.buildOfficialCacUrl(detail.dept_code));
+        var drawerSpecialCard = (!isTechDemo && mainDept) ? renderSpecialTrackCardHtml(mainDept, idxEntry, drawerCacUrl) : '';
         if (gi.has_group || gi.enroll_restriction || (gi.sibling_codes && gi.sibling_codes.length > 0)) {
           var exclHtml = '';
           if (gi.mutual_exclusion_codes && gi.mutual_exclusion_codes.length > 0) {
@@ -1843,6 +2383,7 @@
           }
           bodyParts.push(
             '<div class="drawer-section"><h3 class="drawer-section-title">⚠️ 分組需求與差異提醒</h3>' +
+              drawerSpecialCard +
               '<div class="group-box">' +
                 exclHtml +
                 '<div><strong>官方 116 依據：</strong>' + escapeHtml(gi.official_basis) + '</div>' +
@@ -1853,6 +2394,7 @@
         } else {
           bodyParts.push(
             '<div class="drawer-section"><h3 class="drawer-section-title">招生組別說明</h3>' +
+              drawerSpecialCard +
               '<div class="compare-card"><strong>官方 116 依據：</strong>' + escapeHtml(gi.official_basis) +
               '<br>' + escapeHtml(gi.difference_summary) + '</div></div>'
           );
@@ -1987,6 +2529,7 @@
         Storage.saveState(state);
         syncScoreControlsFromState();
         syncFilterControlsFromState();
+        renderExplorationPanel();
         var sSel = el('resultsSortSelect');
         if (sSel) sSel.value = state.sortBy || 'smart';
         recalculateAndRender();
@@ -2029,6 +2572,7 @@
           state = merged;
           syncScoreControlsFromState();
           syncFilterControlsFromState();
+          renderExplorationPanel();
           recalculateAndRender();
           showToast('已成功匯入備份檔！', 'success');
         })
@@ -2037,12 +2581,63 @@
         });
     });
 
-    // 使用說明 Modal
+    // 使用說明 Modal（首次點開後記錄已閱覽，移除「首次必看」標記與呼吸提醒）
     el('btnOpenGuide').addEventListener('click', function () {
+      if (Storage && typeof Storage.markGuideSeen === 'function') {
+        Storage.markGuideSeen();
+      }
+      syncGuideButtonState();
       openModal('guideModalBackdrop');
       var gotItBtn = el('btnGuideGotIt');
       if (gotItBtn) gotItBtn.focus();
     });
+
+    function hasCustomStateForReset() {
+      if (state.wishlistCodes && state.wishlistCodes.length > 0) return true;
+      if (Exploration && Exploration.hasActiveExploration(state.exploration)) return true;
+      var def = Storage.getDefaultState();
+      var scoreDiff = Engine.SUBJECT_ORDER.some(function (s) {
+        return (state.scores[s] !== null && state.scores[s] !== undefined) && state.scores[s] !== def.scores[s];
+      }) || (state.englishListening && state.englishListening !== def.englishListening);
+      if (scoreDiff) return true;
+      var f = state.filters || {};
+      return !!(f.keyword || f.excludeKeyword ||
+        (f.studyGroupsInclude && f.studyGroupsInclude.length) ||
+        (f.studyGroupsExclude && f.studyGroupsExclude.length) ||
+        (f.publicPrivateInclude && f.publicPrivateInclude.length) ||
+        (f.publicPrivateExclude && f.publicPrivateExclude.length) ||
+        (f.regionsInclude && f.regionsInclude.length) ||
+        (f.regionsExclude && f.regionsExclude.length) ||
+        f.onlyChanged || f.changeDirection || f.onlyNoExam || f.showHidden);
+    }
+
+    function executeFullResetFromGuide() {
+      state = Storage.getBlankState();
+      Storage.saveState(state);
+      visibleLimit = PAGE_SIZE;
+      syncScoreControlsFromState();
+      syncFilterControlsFromState();
+      var sSel = el('resultsSortSelect');
+      if (sSel) sSel.value = state.sortBy || 'smart';
+      closeModal('guideModalBackdrop');
+      recalculateAndRender();
+      showToast('已全部重設（級分、篩選、探索與志願皆已清空），可以開始新的試算！', 'success');
+    }
+
+    var guideResetBtn = el('btnGuideResetAll');
+    if (guideResetBtn) {
+      guideResetBtn.addEventListener('click', function () {
+        if (hasCustomStateForReset()) {
+          openConfirm(
+            '全部重設並開始',
+            '確定要一次清空「學測級分與英聽、所有篩選條件、探索導航測驗結果與 6 志願清單」嗎？如需保留紀錄，請先取消並使用「匯出備份」。',
+            executeFullResetFromGuide
+          );
+        } else {
+          executeFullResetFromGuide();
+        }
+      });
+    }
 
     // 資料來源 Modal
     el('btnOpenDataModal').addEventListener('click', function () {
@@ -2129,7 +2724,11 @@
     renderScoreInputs();
     syncFilterControlsFromState();
     bindFilterEvents();
+    bindExplorationEvents();
     initEvents();
+    syncGuideButtonState();
+    syncExplorationToggleLabel();
+    syncFilterToggleLabel();
     renderDataSourceHeader();
     renderTechDemoSection();
     recalculateAndRender();

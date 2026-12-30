@@ -13,8 +13,25 @@
   var KEYS = {
     STATE: 'gsat116_state_v1',
     GAS_URL: 'gsat116_gas_url_v1',
-    CACHED_DATA: 'gsat116_cached_data_v1'
+    CACHED_DATA: 'gsat116_cached_data_v1',
+    GUIDE_SEEN: 'gsat116_guide_seen_v1'
   };
+
+  function hasSeenGuide() {
+    try {
+      return localStorage.getItem(KEYS.GUIDE_SEEN) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function markGuideSeen() {
+    try {
+      localStorage.setItem(KEYS.GUIDE_SEEN, '1');
+    } catch (_) {
+      // 忽略私密瀏覽配額限制
+    }
+  }
 
   function getDefaultFilters() {
     return {
@@ -29,6 +46,7 @@
       onlyChanged: false,
       changeDirection: '',
       onlyNoExam: false,
+      specialTrackMode: 'all',
       showHidden: false
     };
   }
@@ -77,6 +95,13 @@
     ppInc = ppInc.filter(function (v) { return ppExc.indexOf(v) === -1; });
     rgInc = rgInc.filter(function (v) { return rgExc.indexOf(v) === -1; });
 
+    var stMode = 'all';
+    if (NS.SpecialTracks && typeof NS.SpecialTracks.normalizeFilterMode === 'function') {
+      stMode = NS.SpecialTracks.normalizeFilterMode(f.specialTrackMode);
+    } else if (f.specialTrackMode === 'hide_restricted' || f.specialTrackMode === 'only_restricted') {
+      stMode = f.specialTrackMode;
+    }
+
     return {
       keyword: typeof f.keyword === 'string' ? f.keyword : def.keyword,
       excludeKeyword: typeof f.excludeKeyword === 'string' ? f.excludeKeyword : def.excludeKeyword,
@@ -89,7 +114,34 @@
       onlyChanged: !!f.onlyChanged,
       changeDirection: (['favorable', 'strict', 'structural'].indexOf(f.changeDirection) !== -1) ? f.changeDirection : '',
       onlyNoExam: !!f.onlyNoExam,
+      specialTrackMode: stMode,
       showHidden: !!f.showHidden
+    };
+  }
+
+  function getDefaultExplorationSafe() {
+    if (NS.Exploration && typeof NS.Exploration.getDefaultExploration === 'function') {
+      return NS.Exploration.getDefaultExploration();
+    }
+    return {
+      hollandCodes: [],
+      flatProfile: false,
+      aptitudes: [],
+      explorationGroups: []
+    };
+  }
+
+  function normalizeExplorationSafe(raw) {
+    if (NS.Exploration && typeof NS.Exploration.normalizeExploration === 'function') {
+      return NS.Exploration.normalizeExploration(raw);
+    }
+    var def = getDefaultExplorationSafe();
+    if (!raw || typeof raw !== 'object') return def;
+    return {
+      hollandCodes: uniqueStrings(raw.hollandCodes).slice(0, 3),
+      flatProfile: !!raw.flatProfile,
+      aptitudes: uniqueStrings(raw.aptitudes).slice(0, 3),
+      explorationGroups: uniqueStrings(raw.explorationGroups)
     };
   }
 
@@ -98,6 +150,22 @@
       scores: { '國': 13, '英': 14, '數A': 12, '數B': null, '社': null, '自': 13 },
       englishListening: 'A',
       filters: getDefaultFilters(),
+      exploration: getDefaultExplorationSafe(),
+      activeTab: 'all',
+      sortBy: 'smart',
+      wishlistCodes: []
+    };
+  }
+
+  /**
+   * 空白初始狀態（供「全部重設並開始」一次清空級分、篩選、探索結果與 6 志願）
+   */
+  function getBlankState() {
+    return {
+      scores: { '國': null, '英': null, '數A': null, '數B': null, '社': null, '自': null },
+      englishListening: '',
+      filters: getDefaultFilters(),
+      exploration: getDefaultExplorationSafe(),
       activeTab: 'all',
       sortBy: 'smart',
       wishlistCodes: []
@@ -125,6 +193,7 @@
       scores: Object.assign({}, def.scores, saved.scores || {}),
       englishListening: typeof saved.englishListening === 'string' ? saved.englishListening : def.englishListening,
       filters: normalizeFilters(saved.filters),
+      exploration: normalizeExplorationSafe(saved.exploration),
       activeTab: typeof saved.activeTab === 'string' ? saved.activeTab : def.activeTab,
       sortBy: sortBy,
       wishlistCodes: Array.isArray(saved.wishlistCodes) ? saved.wishlistCodes.slice(0, 6) : []
@@ -282,6 +351,7 @@
           scores: Object.assign({}, def.scores, state.scores),
           englishListening: typeof state.englishListening === 'string' ? state.englishListening : def.englishListening,
           filters: normalizeFilters(state.filters),
+          exploration: normalizeExplorationSafe(state.exploration),
           activeTab: typeof state.activeTab === 'string' ? state.activeTab : def.activeTab,
           wishlistCodes: Array.isArray(state.wishlistCodes) ? state.wishlistCodes.slice(0, 6) : []
         };
@@ -299,9 +369,13 @@
     KEYS: KEYS,
     getDefaultFilters: getDefaultFilters,
     normalizeFilters: normalizeFilters,
+    normalizeExploration: normalizeExplorationSafe,
     getDefaultState: getDefaultState,
+    getBlankState: getBlankState,
     loadState: loadState,
     saveState: saveState,
+    hasSeenGuide: hasSeenGuide,
+    markGuideSeen: markGuideSeen,
     getGasUrl: getGasUrl,
     saveGasUrl: saveGasUrl,
     loadCachedDataset: loadCachedDataset,

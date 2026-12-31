@@ -184,7 +184,11 @@
     } else if (counts.structuralChanged > 0) {
       tips.push('有 ' + counts.structuralChanged + ' 個校系屬於「改科目／無歷年」無法直接比對，請務必對照簡章評估。');
     }
-    if (evaluatedItems.length >= 4 && counts.dream === 0 && counts.changed === 0 && counts.safe === evaluatedItems.length) {
+    if (counts.dream === 0 && counts.stable === 0 && counts.changed === 0 && counts.safe === evaluatedItems.length && counts.safe >= 1) {
+      if (status === 'good') {
+        status = 'info';
+        label = '偏保守（全保底）';
+      }
       tips.push('全部皆為安全保底，若目標更高可考慮加入 1～2 個夢幻衝刺校系。');
     }
     if (tips.length === 0) {

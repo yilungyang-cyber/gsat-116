@@ -282,29 +282,85 @@
 
     var bar = el('activeFiltersBar');
     if (!bar) return;
-    if (pills.length === 0) {
+
+    // 同步整合暖琥珀色探索標記膠囊（無外框單行合併顯示）
+    var explorePill = null;
+    if (Exploration && Exploration.hasActiveExploration(state.exploration)) {
+      var ex = Exploration.normalizeExploration(state.exploration);
+      var rec = Exploration.getRecommendedGroups(ex);
+      var expLabel = '';
+      if (ex.explorationGroups.length > 0) {
+        expLabel = ex.explorationGroups.length <= 3
+          ? ex.explorationGroups.join('、')
+          : ex.explorationGroups.slice(0, 2).join('、') + ' 等 ' + ex.explorationGroups.length + ' 學群';
+      } else if (rec.primaryGroups.length > 0) {
+        expLabel = rec.primaryGroups.length <= 3
+          ? rec.primaryGroups.join('、')
+          : rec.primaryGroups.slice(0, 2).join('、') + ' 等 ' + rec.primaryGroups.length + ' 學群';
+      } else if (ex.flatProfile) {
+        expLabel = '廣泛探索（平坦型）';
+      } else if (ex.aptitudes.length > 0) {
+        expLabel = '多元性向（' + ex.aptitudes.length + ' 項）';
+      }
+      if (expLabel) {
+        explorePill = {
+          text: '✦ 探索標記：' + expLabel,
+          title: '未符合者仍正常顯示，以免錯失跨領域機會（點擊 × 可清除探索設定）'
+        };
+      }
+    }
+
+    if (pills.length === 0 && !explorePill) {
       bar.hidden = true;
       bar.innerHTML = '';
       return;
     }
 
     bar.hidden = false;
-    bar.innerHTML =
-      '<span class="active-filters-label">目前套用：</span>' +
-      pills.map(function (p) {
+    var htmlParts = [];
+    if (pills.length > 0) {
+      htmlParts.push('<span class="active-filters-label">目前套用：</span>');
+      htmlParts.push(pills.map(function (p) {
         var cls = 'active-pill ' + (p.kind === 'exc' || p.kind === 'ekw' ? 'exc' : 'inc');
         return '<button type="button" class="' + cls + '" data-rm-dim="' + p.dim + '" data-rm-val="' + escapeHtml(p.val) + '" title="點擊移除此條件">' +
           escapeHtml(p.text) + ' ×</button>';
-      }).join('') +
-      '<button type="button" class="link-reset-btn" id="btnBarClearFilters">全部清除</button>';
+      }).join(''));
+    }
+    if (explorePill) {
+      htmlParts.push(
+        '<button type="button" class="active-pill explore" data-rm-explore="1" title="' + escapeHtml(explorePill.title) + '">' +
+          escapeHtml(explorePill.text) + ' ×</button>'
+      );
+    }
+    htmlParts.push('<button type="button" class="link-reset-btn active-filters-clear" id="btnBarClearFilters">全部清除</button>');
+    bar.innerHTML = htmlParts.join('');
 
     bar.querySelectorAll('[data-rm-dim]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         removeSingleFilter(btn.getAttribute('data-rm-dim'), btn.getAttribute('data-rm-val'));
       });
     });
+    var rmExpBtn = bar.querySelector('[data-rm-explore]');
+    if (rmExpBtn) {
+      rmExpBtn.addEventListener('click', function () {
+        if (!Exploration) return;
+        state.exploration = Exploration.getDefaultExploration();
+        Storage.saveState(state);
+        renderExplorationPanel();
+        recalculateAndRender();
+        showToast('已清除探索設定', 'info');
+      });
+    }
     var clearBtn = el('btnBarClearFilters');
-    if (clearBtn) clearBtn.addEventListener('click', clearAllFilters);
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        if (Exploration && Exploration.hasActiveExploration(state.exploration)) {
+          state.exploration = Exploration.getDefaultExploration();
+          renderExplorationPanel();
+        }
+        clearAllFilters();
+      });
+    }
   }
 
   function removeSingleFilter(dim, val) {
@@ -1284,13 +1340,61 @@
 
     el('wishlistCounterLabel').textContent = '已選 ' + items.length + ' / 6 志願';
     el('mobileWishlistCount').textContent = String(items.length);
-    el('mobileConflictDot').hidden = !(conflictResult.hardCount > 0 || conflictResult.softCount > 0 || exclAlerts.length > 0);
+    var totalConflicts = conflictResult.hardCount + conflictResult.softCount;
+    var hasAnyConflict = totalConflicts > 0 || exclAlerts.length > 0;
+    el('mobileConflictDot').hidden = !hasAnyConflict;
+
+    // 頂部即時撞期快報徽章（0–1 志願不顯示；2 志願以上即時顯示狀態）
+    var conflictBadge = el('wishlistConflictBadge');
+    if (conflictBadge) {
+      conflictBadge.classList.remove('is-ok', 'is-warn', 'is-danger');
+      if (items.length < 2) {
+        conflictBadge.hidden = true;
+        conflictBadge.textContent = '';
+      } else if (!hasAnyConflict) {
+        conflictBadge.hidden = false;
+        conflictBadge.classList.add('is-ok');
+        conflictBadge.textContent = '✓ 無撞期';
+        conflictBadge.title = '目前志願無二階撞期或互斥，點擊查看時間軸';
+      } else if (conflictResult.hardCount > 0 || exclAlerts.length > 0) {
+        conflictBadge.hidden = false;
+        conflictBadge.classList.add('is-danger');
+        if (totalConflicts > 0 && exclAlerts.length > 0) {
+          conflictBadge.textContent = '⚠ 撞期 ' + totalConflicts + '·互斥 ' + exclAlerts.length + ' · 查看 ↓';
+        } else if (totalConflicts > 0) {
+          conflictBadge.textContent = '⚠ 撞期 ' + totalConflicts + ' · 查看 ↓';
+        } else {
+          conflictBadge.textContent = '⚠ 互斥 ' + exclAlerts.length + ' · 查看 ↓';
+        }
+        conflictBadge.title = '點擊平滑捲動至二階撞期與時間軸';
+      } else {
+        conflictBadge.hidden = false;
+        conflictBadge.classList.add('is-warn');
+        conflictBadge.textContent = '⚠ 撞期 ' + totalConflicts + ' · 查看 ↓';
+        conflictBadge.title = '點擊平滑捲動至二階撞期與時間軸';
+      }
+    }
 
     el('portfolioHealthBox').outerHTML = parts.healthHtml.replace('class="health-box', 'id="portfolioHealthBox" class="health-box');
     el('wishlistItemsContainer').innerHTML = parts.listHtml;
     el('conflictAlertsContainer').innerHTML = parts.alertsHtml;
     el('timelineContainer').innerHTML = parts.timelineHtml;
     bindWishlistButtons(el('wishlistItemsContainer'));
+
+    // 底部快速導覽列顯示與警示樣式
+    var quickNav = el('wishlistQuickNav');
+    var jumpTimelineBtn = el('btnWishlistJumpTimeline');
+    if (jumpTimelineBtn) {
+      jumpTimelineBtn.classList.toggle('has-alert', items.length >= 2 && hasAnyConflict);
+    }
+    if (quickNav) {
+      quickNav.hidden = items.length < 2;
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(updateWishlistScrollState);
+    } else {
+      updateWishlistScrollState();
+    }
 
     // 同步手機 Bottom Sheet 內的志願內容
     var mount = el('mobileWishlistMount');
@@ -1720,18 +1824,53 @@
     renderWishlistPanels();
   }
 
+  /* ---------- 右側志願面板獨立捲動與快速跳轉 ---------- */
+  function updateWishlistScrollState() {
+    var scrollBody = el('wishlistScrollBody');
+    var panel = el('wishlistPanel');
+    var quickNav = el('wishlistQuickNav');
+    if (!scrollBody || !panel) return;
+    var card = panel.querySelector('.wishlist-card');
+    if (!card) return;
+    var hasOverflow = scrollBody.scrollHeight > scrollBody.clientHeight + 8;
+    if (quickNav && hasOverflow) {
+      quickNav.hidden = false;
+    }
+    card.classList.toggle('has-scroll-top', scrollBody.scrollTop > 4);
+    card.classList.toggle('has-scroll-bottom', hasOverflow && (scrollBody.scrollTop + scrollBody.clientHeight < scrollBody.scrollHeight - 4));
+  }
+
+  function scrollWishlistToTop() {
+    var scrollBody = el('wishlistScrollBody');
+    if (!scrollBody) return;
+    scrollBody.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function scrollWishlistToTimeline() {
+    var scrollBody = el('wishlistScrollBody');
+    var target = el('wishlistConflictSection');
+    if (!scrollBody || !target) return;
+    var offset = target.offsetTop - scrollBody.offsetTop - 8;
+    scrollBody.scrollTo({ top: Math.max(0, offset), behavior: 'smooth' });
+  }
+
+  function bindWishlistPanelNav() {
+    var scrollBody = el('wishlistScrollBody');
+    if (scrollBody) {
+      scrollBody.addEventListener('scroll', updateWishlistScrollState, { passive: true });
+    }
+    window.addEventListener('resize', updateWishlistScrollState, { passive: true });
+    var badge = el('wishlistConflictBadge');
+    if (badge) badge.addEventListener('click', scrollWishlistToTimeline);
+    var btnTop = el('btnWishlistJumpTop');
+    if (btnTop) btnTop.addEventListener('click', scrollWishlistToTop);
+    var btnTl = el('btnWishlistJumpTimeline');
+    if (btnTl) btnTl.addEventListener('click', scrollWishlistToTimeline);
+  }
+
   /* ---------- 生涯探索導航面板互動 ---------- */
   function renderExplorationStatusBar() {
-    var bar = el('explorationStatusBar');
-    if (!bar || !Exploration) return;
-    var text = Exploration.getStatusBannerText(state.exploration);
-    if (!text) {
-      bar.hidden = true;
-      bar.textContent = '';
-      return;
-    }
-    bar.hidden = false;
-    bar.textContent = '✦ ' + text;
+    renderActiveFiltersBar();
   }
 
   function renderExplorationPanel() {
@@ -1752,6 +1891,10 @@
       if (ex.explorationGroups.length > 0) parts.push('探索 ' + ex.explorationGroups.length + ' 學群');
       metaEl.textContent = parts.length > 0 ? parts.join(' · ') : '未設定';
       metaEl.classList.toggle('is-active', active);
+    }
+    var exploreBtn = el('btnToggleExploration');
+    if (exploreBtn) {
+      exploreBtn.classList.toggle('has-active', active);
     }
     syncExplorationToggleLabel();
 
@@ -1985,8 +2128,7 @@
     recalculateAndRender();
     showToast('已篩選學群「' + group + '」', 'success');
 
-    var target = el('explorationStatusBar');
-    if (!target || target.hidden) target = el('activeFiltersBar');
+    var target = el('activeFiltersBar');
     if (!target || target.hidden) target = el('tierTabs');
     if (target && typeof target.scrollIntoView === 'function') {
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2063,32 +2205,66 @@
 
   function syncExplorationToggleLabel() {
     var panel = el('explorationPanel');
+    var btn = el('btnToggleExploration');
     var lbl = el('explorationToggleLabel');
     if (!panel || !lbl || !Exploration) return;
-    if (panel.open) {
+    var isOpen = !panel.hidden;
+    if (btn) {
+      btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      btn.classList.toggle('is-open', isOpen);
+    }
+    if (isOpen) {
       lbl.textContent = '收合 ▴';
     } else if (Exploration.hasActiveExploration(state.exploration)) {
       lbl.textContent = '編輯 ▾';
     } else {
-      lbl.textContent = '展開探索 ▾';
+      lbl.textContent = '展開 ▾';
     }
   }
 
   function syncFilterToggleLabel() {
     var panel = el('desktopFilterPanel');
+    var btn = el('btnToggleFilter');
     var lbl = el('desktopFilterToggleLabel');
     if (!panel || !lbl) return;
-    lbl.textContent = panel.open ? '收合 ▴' : '展開篩選 ▾';
+    var isOpen = !panel.hidden;
+    if (btn) {
+      btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      btn.classList.toggle('is-open', isOpen);
+    }
+    lbl.textContent = isOpen ? '收合 ▴' : '展開 ▾';
   }
 
   function bindExplorationEvents() {
     var panel = el('explorationPanel');
+    var filterPanel = el('desktopFilterPanel');
     if (!panel || !Exploration) return;
 
-    panel.addEventListener('toggle', syncExplorationToggleLabel);
-    var filterPanel = el('desktopFilterPanel');
-    if (filterPanel) {
-      filterPanel.addEventListener('toggle', syncFilterToggleLabel);
+    var btnExplore = el('btnToggleExploration');
+    var btnFilter = el('btnToggleFilter');
+
+    if (btnExplore) {
+      btnExplore.addEventListener('click', function () {
+        var willOpen = panel.hidden;
+        panel.hidden = !willOpen;
+        if (willOpen && filterPanel) {
+          filterPanel.hidden = true;
+        }
+        syncExplorationToggleLabel();
+        syncFilterToggleLabel();
+      });
+    }
+
+    if (btnFilter && filterPanel) {
+      btnFilter.addEventListener('click', function () {
+        var willOpen = filterPanel.hidden;
+        filterPanel.hidden = !willOpen;
+        if (willOpen) {
+          panel.hidden = true;
+        }
+        syncExplorationToggleLabel();
+        syncFilterToggleLabel();
+      });
     }
 
     panel.querySelectorAll('[data-exp-tab]').forEach(function (btn) {
@@ -2749,6 +2925,7 @@
     syncFilterControlsFromState();
     bindFilterEvents();
     bindExplorationEvents();
+    bindWishlistPanelNav();
     initEvents();
     syncExplorationToggleLabel();
     syncFilterToggleLabel();

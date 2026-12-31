@@ -4,7 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="116 學年度大學申請入學一階落點預測與志願排序工具：支援跨年難度平移換算、逐關倍率比對、制度異動警示、6 志願推薦排序與二階甄試撞期檢查。">
-  <title>116 學年度大學申請入學｜一階落點預測與志願排序</title>
+  <meta name="theme-color" content="#1a2a4a">
+  <meta name="apple-mobile-web-app-title" content="116 落點排序">
+  <title>116 申請入學｜一階落點預測與志願排序</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+  <link rel="manifest" href="./site.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
@@ -307,17 +313,6 @@
         </div>
       </section>
 
-      <!-- 四技示範樣本隔離預覽區（不計入 116 一般大學落點與 6 志願） -->
-      <section class="card tech-demo-card no-print" id="techDemoSection" hidden aria-label="四技示範樣本預覽">
-        <div class="tech-demo-head">
-          <div>
-            <h2 class="sub-heading" style="margin:0">四技示範樣本預覽（tech_4yr）</h2>
-            <p class="section-desc">以下為百科 Schema 與文風驗收用之科技大學示範佔位碼，<strong>不計入</strong> 116 一般大學落點篩選與 6 志願運算。</p>
-          </div>
-          <div class="tech-demo-btns" id="techDemoButtons"></div>
-        </div>
-      </section>
-
       <!-- 方法說明（折疊保持清爽） -->
       <details class="card method-notes no-print">
         <summary>預測邏輯與制度異動判定說明</summary>
@@ -508,17 +503,18 @@
               <span class="guide-step-num" aria-hidden="true">1</span>
               <div>
                 <strong>輸入學測級分與英聽</strong>
-                <p>於「學測六科級分與英聽等級」選擇分數（沒考的科目選「未考」），也可先點「示範：自然組／社會組」試算；調整後所有校系落點會即時更新。</p>
+                <p>於「學測六科級分與英聽等級」選擇分數（沒考的科目選「未考」），也可先點「示範：自然組／社會組」試算；調整後中位百分位與所有校系落點皆會即時更新。</p>
               </div>
             </div>
             <figure class="guide-figure">
-              <button type="button" class="guide-img-btn" data-zoom-img="assets/guide-step1-scores.webp" data-zoom-alt="步驟 1 實景操作圖解：輸入學測級分與英聽">
-                <img src="assets/guide-step1-scores.webp" alt="學測六科級分與英聽輸入區示意圖，標註 ① 級分下拉選單與 ② 示範及重設按鈕" loading="lazy">
+              <button type="button" class="guide-img-btn" data-zoom-img="./assets/guide/guide-step1-scores.webp" data-zoom-alt="步驟 1 實景操作圖解：輸入學測級分與英聽">
+                <img src="./assets/guide/guide-step1-scores.webp" alt="學測六科級分與英聽輸入區示意圖，標註 ① 六科級分與英聽、② 示範與重設按鈕、③ 116 累計中位百分位" loading="lazy">
                 <span class="guide-zoom-hint" aria-hidden="true">點擊放大</span>
               </button>
               <figcaption class="guide-callouts">
                 <span><em class="co-dot is-ink">1</em> 選擇六科級分與英聽（沒考選「未考」）</span>
                 <span><em class="co-dot is-gold">2</em> 示範組一鍵試算，或點「重設」清空</span>
+                <span><em class="co-dot is-green">3</em> 116 累計中位百分位即時換算</span>
               </figcaption>
             </figure>
           </li>
@@ -527,20 +523,35 @@
             <div class="guide-step-head">
               <span class="guide-step-num" aria-hidden="true">2</span>
               <div>
-                <strong>探索方向與篩選目標校系</strong>
-                <p>可輸入「包含／排除關鍵字」（空格分隔多詞，支援台／臺），並點選公私立、地區與學群標籤。標籤支援<strong>三態（保留 → 扣除 → 取消）</strong>、<strong>連續保留 ✓</strong> 與<strong>連續扣除 ✕</strong> 三種模式；手機版請點底部「篩選條件」按鈕。</p>
+                <strong>探索方向與條件篩選</strong>
+                <p>控制列採冷暖雙色並排與互斥展開：左暖金為<strong>「✦ 探索導航」</strong>（帶入輔導室測驗找方向，已確定領域可略過），右冷藍為<strong>「▽ 篩選條件」</strong>（預設收合，內含關鍵字、地區、學群、免到場與特殊身分組）；已套用的篩選與探索標記會合併顯示於下方單行膠囊列。手機版請點底部「篩選條件」按鈕。</p>
               </div>
             </div>
             <figure class="guide-figure">
-              <button type="button" class="guide-img-btn" data-zoom-img="assets/guide-step2-filter.webp" data-zoom-alt="步驟 2 實景操作圖解：探索導航與篩選條件">
-                <img src="assets/guide-step2-filter.webp" alt="探索導航與桌機篩選條件區示意圖，標註 ① 探索導航、② 三態模式、③ 特殊身分組與 ④ 已套用條件列" loading="lazy">
+              <span class="guide-fig-label">收合狀態｜雙色並排控制列與單行「目前套用」膠囊列</span>
+              <button type="button" class="guide-img-btn" data-zoom-img="./assets/guide/guide-step2-dock.webp" data-zoom-alt="步驟 2A 實景操作圖解：雙色控制列與單行目前套用膠囊列">
+                <img src="./assets/guide/guide-step2-dock.webp" alt="雙色並排控制列示意圖，標註 ① 左暖金探索導航、② 右冷藍篩選條件、③ 下方單行目前套用膠囊列" loading="lazy">
                 <span class="guide-zoom-hint" aria-hidden="true">點擊放大</span>
               </button>
               <figcaption class="guide-callouts">
-                <span><em class="co-dot is-gold">1</em> 探索導航：帶入輔導室測驗找方向</span>
-                <span><em class="co-dot is-ink">2</em> 標籤點選模式（三態／保留／扣除）</span>
-                <span><em class="co-dot is-brick">3</em> 特殊身分組（一般生可設隱藏）</span>
-                <span><em class="co-dot is-green">4</em> 已套用條件列（收合時仍可單項取消）</span>
+                <span><em class="co-dot is-gold">1</em> 左暖金「✦ 探索導航」（已確定領域可略過）</span>
+                <span><em class="co-dot is-blue">2</em> 右冷藍「▽ 篩選條件」（預設收合，互斥展開）</span>
+                <span><em class="co-dot is-green">3</em> 單行「目前套用」膠囊列（冷色篩選＋暖金探索標記）</span>
+              </figcaption>
+            </figure>
+            <figure class="guide-figure guide-figure-sub">
+              <span class="guide-fig-label">展開狀態｜篩選條件完整面板（含三態標籤、免到場與特殊身分組）</span>
+              <button type="button" class="guide-img-btn" data-zoom-img="./assets/guide/guide-step2-filter-open.webp" data-zoom-alt="步驟 2B 實景操作圖解：篩選條件展開面板">
+                <img src="./assets/guide/guide-step2-filter-open.webp" alt="篩選條件展開面板示意圖，標註 ① 收合按鈕、② 三態模式、③ 學群與領域快選、④ 免到場、⑤ 特殊身分組、⑥ 單行膠囊列" loading="lazy">
+                <span class="guide-zoom-hint" aria-hidden="true">點擊放大</span>
+              </button>
+              <figcaption class="guide-callouts">
+                <span><em class="co-dot is-blue">1</em> 展開／收合篩選（含包含／排除關鍵字）</span>
+                <span><em class="co-dot is-ink">2</em> 標籤三態點選模式（保留 → 扣除 → 取消）</span>
+                <span><em class="co-dot is-gold">3</em> 目標學群與領域快選</span>
+                <span><em class="co-dot is-green">4</em> 僅看免到場／自由參加</span>
+                <span><em class="co-dot is-brick">5</em> 特殊身分組（一般生可設隱藏）</span>
+                <span><em class="co-dot is-green">6</em> 收合後仍可於膠囊列單項取消</span>
               </figcaption>
             </figure>
           </li>
@@ -549,20 +560,22 @@
             <div class="guide-step-head">
               <span class="guide-step-num" aria-hidden="true">3</span>
               <div>
-                <strong>判讀落點與查看明細</strong>
-                <p>切換上方分頁快速檢視各落點層級；展開卡片「逐關換算明細與歷年對照」可了解難度平移與瓶頸科目，點擊「科系詳情」可查看白話百科與分組比較。</p>
+                <strong>判讀落點與查看校系明細</strong>
+                <p>從統計卡與分頁標籤快速瀏覽各落點層級，搭配排序下拉調整優先順序；點擊「科系詳情」查看白話百科與分組比較，或展開卡片「逐關換算明細與歷年對照」了解難度平移與瓶頸科目。</p>
               </div>
             </div>
             <figure class="guide-figure">
-              <button type="button" class="guide-img-btn" data-zoom-img="assets/guide-step3-card.webp" data-zoom-alt="步驟 3 實景操作圖解：落點分頁與校系卡片">
-                <img src="assets/guide-step3-card.webp" alt="落點分頁與校系卡片示意圖，標註 ① 落點分頁、② 科系詳情、③ 加入志願與 ④ 展開換算明細" loading="lazy">
+              <button type="button" class="guide-img-btn" data-zoom-img="./assets/guide/guide-step3-card.webp" data-zoom-alt="步驟 3 實景操作圖解：統計卡、分頁標籤、排序與校系卡片">
+                <img src="./assets/guide/guide-step3-card.webp" alt="統計卡、落點分頁與校系卡片示意圖，標註 ① 統計卡、② 分頁標籤、③ 排序下拉、④ 科系詳情、⑤ 加入志願、⑥ 展開逐關明細" loading="lazy">
                 <span class="guide-zoom-hint" aria-hidden="true">點擊放大</span>
               </button>
               <figcaption class="guide-callouts">
-                <span><em class="co-dot is-ink">1</em> 切換夢幻／穩健／保底／異動分頁</span>
-                <span><em class="co-dot is-green">2</em> 開啟白話科系詳情與分組比較</span>
-                <span><em class="co-dot is-gold">3</em> 加入右側 6 志願試排</span>
-                <span><em class="co-dot is-blue">4</em> 展開歷年逐關換算明細</span>
+                <span><em class="co-dot is-ink">1</em> 統計卡總覽各層級校系數</span>
+                <span><em class="co-dot is-blue">2</em> 切換夢幻／穩健／保底／異動分頁</span>
+                <span><em class="co-dot is-gold">3</em> 依門檻、錄取把握或二階日期排序</span>
+                <span><em class="co-dot is-green">4</em> 「科系詳情」查看白話百科</span>
+                <span><em class="co-dot is-gold">5</em> 「+ 加入志願」排入右側清單</span>
+                <span><em class="co-dot is-blue">6</em> 展開歷年逐關換算明細</span>
               </figcaption>
             </figure>
           </li>
@@ -572,20 +585,22 @@
               <div class="guide-step-head">
                 <span class="guide-step-num" aria-hidden="true">4</span>
                 <div>
-                  <strong>排定 6 志願與列印報告</strong>
-                  <p>點選「+ 加入志願」（最多 6 個），於右側（手機點底部「我的志願」）使用「推薦排序」與二階撞期檢查，完成後點右上角「列印報告」即可另存 A4 PDF。</p>
+                  <strong>排定 6 志願、檢視撞期與列印 A4 報告</strong>
+                  <p>右側志願面板於桌機版採獨立捲動設計（手機點底部「我的志願」），標題列固定並即時顯示撞期快報徽章；底部附快速跳轉列單手切換檢視。完成後點右上角「匯出備份」或「列印報告」即可留存檔案與 A4 PDF。</p>
                 </div>
               </div>
               <div class="guide-callouts guide-callouts-stack">
-                <span><em class="co-dot is-gold">1</em> 「推薦排序」依門檻高→低快速整理</span>
-                <span><em class="co-dot is-brick">2</em> 自動評估組合健康度與探索吻合分佈</span>
-                <span><em class="co-dot is-green">3</em> 自動偵測二階撞期、互斥與時間軸</span>
+                <span><em class="co-dot is-ink">1</em> 頂部「匯出備份／匯入／列印報告」</span>
+                <span><em class="co-dot is-gold">2</em> 「推薦排序」依門檻高→低快速整理</span>
+                <span><em class="co-dot is-green">3</em> 即時撞期快報徽章（點擊平滑捲至時間軸）</span>
+                <span><em class="co-dot is-brick">4</em> 組合健康度燈號與特殊身分提醒</span>
+                <span><em class="co-dot is-blue">5</em> 底部「↑ 志願頂部／↓ 撞期時間軸」跳轉列</span>
               </div>
-              <p class="guide-step-tip">💡 右圖可點擊放大檢視；確認無誤後，點右上角白色「列印報告」即可產生完整 A4 分析報告。</p>
+              <p class="guide-step-tip">💡 右圖可點擊放大檢視；確認志願無誤後，建議點擊右上角白色「列印報告」產生完整排版 A4 分析報告。</p>
             </div>
             <figure class="guide-figure guide-figure-portrait">
-              <button type="button" class="guide-img-btn" data-zoom-img="assets/guide-step4-wishlist.webp" data-zoom-alt="步驟 4 實景操作圖解：6 志願排序與撞期檢查面板">
-                <img src="assets/guide-step4-wishlist.webp" alt="右側 6 志願排序與二階撞期檢查面板示意圖，標註 ① 推薦排序、② 組合健康度與探索分佈、③ 二階撞期時間軸" loading="lazy">
+              <button type="button" class="guide-img-btn" data-zoom-img="./assets/guide/guide-step4-wishlist.webp" data-zoom-alt="步驟 4 實景操作圖解：頂部備份列印、右側獨立捲動 6 志願面板與撞期快報">
+                <img src="./assets/guide/guide-step4-wishlist.webp" alt="頂部備份列印按鈕與右側 6 志願獨立捲動面板示意圖，標註 ① 匯出備份與列印報告、② 推薦排序、③ 撞期快報徽章、④ 組合健康度、⑤ 底部跳轉列" loading="lazy">
                 <span class="guide-zoom-hint" aria-hidden="true">點擊放大</span>
               </button>
             </figure>

@@ -3043,32 +3043,6 @@ a:focus-visible {
   border-radius: var(--radius-lg);
 }
 
-/* 四技示範 */
-.tech-demo-card {
-  border-style: dashed;
-  border-color: var(--line-strong);
-  background: var(--paper-2);
-  box-shadow: none;
-}
-
-.tech-demo-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.tech-demo-btns {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.tech-demo-card[hidden] {
-  display: none;
-}
-
 /* ---------- 10 Wishlist（桌機視窗獨立捲動面板＋頂部撞期快報＋底部快速跳轉列） ---------- */
 .wishlist-sidebar {
   position: sticky;
@@ -3848,6 +3822,26 @@ a:focus-visible {
   gap: 7px;
 }
 
+.guide-figure-sub {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line-strong);
+}
+
+.guide-fig-label {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--ink-50);
+  border: 1px solid var(--line-strong);
+  color: var(--ink-700);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
 .guide-img-btn {
   position: relative;
   display: block;
@@ -3874,23 +3868,24 @@ a:focus-visible {
 }
 
 .guide-figure-portrait .guide-img-btn img {
-  max-height: 460px;
-  object-fit: cover;
+  max-height: 540px;
+  object-fit: contain;
   object-position: top;
+  background: #f4efe4;
 }
 
 .guide-zoom-hint {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
-  padding: 2px 8px;
+  right: 6px;
+  bottom: 5px;
+  padding: 1px 7px;
   border-radius: var(--radius-pill);
-  background: rgba(20, 33, 58, 0.8);
+  background: rgba(20, 33, 58, 0.76);
   color: #fffdf8;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.02em;
-  opacity: 0.9;
+  opacity: 0.88;
 }
 
 .guide-callouts {

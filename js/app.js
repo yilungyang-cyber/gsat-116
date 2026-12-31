@@ -2427,28 +2427,6 @@
     el('deptDetailBackdrop').hidden = true;
   }
 
-  function renderTechDemoSection() {
-    var sec = el('techDemoSection');
-    var btns = el('techDemoButtons');
-    if (!sec || !btns || !Encyclopedia) return;
-    var demos = Encyclopedia.getTechDemoEntries();
-    if (demos.length === 0) {
-      sec.hidden = true;
-      return;
-    }
-    sec.hidden = false;
-    btns.innerHTML = demos.map(function (d) {
-      return '<button type="button" class="btn btn-secondary btn-sm" data-open-detail="' + escapeHtml(d.dept_code) + '">' +
-        '四技示範：' + escapeHtml(d.school_name.replace(/^國立/, '')) + ' ' + escapeHtml(d.dept_name) +
-      '</button>';
-    }).join('');
-    btns.querySelectorAll('[data-open-detail]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        openDeptDetail(btn.getAttribute('data-open-detail'));
-      });
-    });
-  }
-
   function openDeptDetail(code) {
     if (!Encyclopedia || !code) return;
     var mainItem = evalByCode[code] || null;
@@ -2930,7 +2908,6 @@
     syncExplorationToggleLabel();
     syncFilterToggleLabel();
     renderDataSourceHeader();
-    renderTechDemoSection();
     recalculateAndRender();
 
     // 若使用者先前已設定 GAS URL，背景靜默嘗試更新一次，失敗不打擾使用

@@ -2081,15 +2081,6 @@
     lbl.textContent = panel.open ? '收合 ▴' : '展開篩選 ▾';
   }
 
-  function syncGuideButtonState() {
-    var btn = el('btnOpenGuide');
-    var badge = el('guideFirstBadge');
-    if (!btn || !badge || !Storage) return;
-    var unseen = !Storage.hasSeenGuide();
-    badge.hidden = !unseen;
-    btn.classList.toggle('is-first-visit', unseen);
-  }
-
   function bindExplorationEvents() {
     var panel = el('explorationPanel');
     if (!panel || !Exploration) return;
@@ -2581,16 +2572,44 @@
         });
     });
 
-    // 使用說明 Modal（首次點開後記錄已閱覽，移除「首次必看」標記與呼吸提醒）
+    // 使用說明 Modal（「首次必看」標記常駐顯示，方便公用電腦每位使用者辨識）
     el('btnOpenGuide').addEventListener('click', function () {
-      if (Storage && typeof Storage.markGuideSeen === 'function') {
-        Storage.markGuideSeen();
-      }
-      syncGuideButtonState();
       openModal('guideModalBackdrop');
       var gotItBtn = el('btnGuideGotIt');
       if (gotItBtn) gotItBtn.focus();
     });
+
+    // 使用說明圖解點擊放大檢視 Lightbox
+    function openGuideLightbox(src, alt) {
+      var bd = el('guideLightboxBackdrop');
+      var img = el('guideLightboxImg');
+      var cap = el('guideLightboxCaption');
+      if (!bd || !img) return;
+      img.src = src;
+      img.alt = alt || '操作圖解';
+      if (cap) cap.textContent = alt || '操作圖解';
+      bd.hidden = false;
+    }
+
+    function closeGuideLightbox() {
+      var bd = el('guideLightboxBackdrop');
+      if (bd) bd.hidden = true;
+    }
+
+    document.querySelectorAll('[data-zoom-img]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        openGuideLightbox(btn.getAttribute('data-zoom-img'), btn.getAttribute('data-zoom-alt'));
+      });
+    });
+
+    var closeLbBtn = el('btnCloseLightbox');
+    if (closeLbBtn) closeLbBtn.addEventListener('click', closeGuideLightbox);
+    var lbBackdrop = el('guideLightboxBackdrop');
+    if (lbBackdrop) {
+      lbBackdrop.addEventListener('click', function (e) {
+        if (e.target === lbBackdrop) closeGuideLightbox();
+      });
+    }
 
     function hasCustomStateForReset() {
       if (state.wishlistCodes && state.wishlistCodes.length > 0) return true;
@@ -2701,9 +2720,14 @@
       if (cb) cb();
     });
 
-    // 鍵盤支援：Esc 關閉、Enter 確認
+    // 鍵盤支援：Esc 關閉（若放大圖解開啟則優先關閉圖解）、Enter 確認
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
+        var lb = el('guideLightboxBackdrop');
+        if (lb && !lb.hidden) {
+          lb.hidden = true;
+          return;
+        }
         closeConfirm();
         closeModal('guideModalBackdrop');
         closeModal('dataModalBackdrop');
@@ -2726,7 +2750,6 @@
     bindFilterEvents();
     bindExplorationEvents();
     initEvents();
-    syncGuideButtonState();
     syncExplorationToggleLabel();
     syncFilterToggleLabel();
     renderDataSourceHeader();

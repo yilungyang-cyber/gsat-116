@@ -13,25 +13,8 @@
   var KEYS = {
     STATE: 'gsat116_state_v1',
     GAS_URL: 'gsat116_gas_url_v1',
-    CACHED_DATA: 'gsat116_cached_data_v1',
-    GUIDE_SEEN: 'gsat116_guide_seen_v1'
+    CACHED_DATA: 'gsat116_cached_data_v1'
   };
-
-  function hasSeenGuide() {
-    try {
-      return localStorage.getItem(KEYS.GUIDE_SEEN) === '1';
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function markGuideSeen() {
-    try {
-      localStorage.setItem(KEYS.GUIDE_SEEN, '1');
-    } catch (_) {
-      // 忽略私密瀏覽配額限制
-    }
-  }
 
   function getDefaultFilters() {
     return {
@@ -374,8 +357,6 @@
     getBlankState: getBlankState,
     loadState: loadState,
     saveState: saveState,
-    hasSeenGuide: hasSeenGuide,
-    markGuideSeen: markGuideSeen,
     getGasUrl: getGasUrl,
     saveGasUrl: saveGasUrl,
     loadCachedDataset: loadCachedDataset,

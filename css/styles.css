@@ -3453,7 +3453,8 @@ a:focus-visible {
 .guide-modal {
   display: flex;
   flex-direction: column;
-  max-height: min(88vh, 860px);
+  max-width: 780px;
+  max-height: min(90vh, 900px);
 }
 
 .guide-modal .modal-header,
@@ -3490,19 +3491,208 @@ a:focus-visible {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .guide-step {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
   gap: 10px;
-  padding: 12px;
+  padding: 13px 14px;
   border-radius: var(--radius-md);
   background: var(--paper-2);
   border: 1px solid var(--line);
+}
+
+.guide-step-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.guide-step-head > div > strong {
+  display: block;
+  font-size: 14.5px;
+  color: var(--ink-800);
+  margin-bottom: 3px;
+}
+
+.guide-step-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 14px;
+  align-items: start;
+}
+
+.guide-step-split-text {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.guide-step-tip {
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: #f6efe0;
+  border: 1px solid #e0cea6;
+  font-size: 12.5px;
+  color: #5e461d;
+  line-height: 1.5;
+}
+
+.guide-figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.guide-img-btn {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ffffff;
+  cursor: zoom-in;
+  box-shadow: 0 3px 10px -6px rgba(20, 33, 58, 0.25);
+  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+
+.guide-img-btn:hover {
+  border-color: var(--ink-500);
+  box-shadow: 0 6px 18px -8px rgba(20, 33, 58, 0.38);
+}
+
+.guide-img-btn img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.guide-figure-portrait .guide-img-btn img {
+  max-height: 460px;
+  object-fit: cover;
+  object-position: top;
+}
+
+.guide-zoom-hint {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(20, 33, 58, 0.8);
+  color: #fffdf8;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  opacity: 0.9;
+}
+
+.guide-callouts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 12px;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+.guide-callouts-stack {
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--line);
+}
+
+.guide-callouts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.co-dot {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.co-dot.is-ink { background: #1c2e4e; }
+.co-dot.is-gold { background: #a66e1c; }
+.co-dot.is-brick { background: #a53a26; }
+.co-dot.is-green { background: #12805c; }
+.co-dot.is-blue { background: #4353c4; }
+
+/* 操作圖解放大檢視 Lightbox */
+.lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: rgba(15, 23, 38, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: fade-in 150ms ease;
+}
+
+.lightbox-backdrop[hidden] {
+  display: none;
+}
+
+.lightbox-frame {
+  width: min(1120px, 100%);
+  max-height: 92vh;
+  background: var(--paper-1);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-3);
+}
+
+.lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--paper-2);
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-800);
+}
+
+.lightbox-scroll {
+  overflow: auto;
+  padding: 12px;
+  text-align: center;
+  background: #ede8dc;
+}
+
+.lightbox-scroll img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(20, 33, 58, 0.16);
 }
 
 .guide-step-num {
@@ -4514,6 +4704,12 @@ a:focus-visible {
   }
   .guide-steps {
     grid-template-columns: 1fr;
+  }
+  .guide-step-split {
+    grid-template-columns: 1fr;
+  }
+  .guide-figure-portrait .guide-img-btn img {
+    max-height: none;
   }
   .guide-legend-item {
     align-items: flex-start;

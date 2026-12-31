@@ -28,14 +28,14 @@
         </div>
       </div>
       <div class="header-actions">
-        <button type="button" class="btn btn-guide" id="btnOpenGuide" title="第一次使用？點此查看操作步驟與說明" aria-haspopup="dialog" aria-controls="guideModalBackdrop">
+        <button type="button" class="btn btn-guide is-first-visit" id="btnOpenGuide" title="第一次使用？點此查看操作步驟與說明" aria-haspopup="dialog" aria-controls="guideModalBackdrop">
           <svg class="btn-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="9"/>
             <path d="M9.6 9.3a2.6 2.6 0 0 1 4.9.9c0 1.7-2.5 2.1-2.5 3.6"/>
             <circle cx="12" cy="17.2" r=".6" fill="currentColor" stroke="none"/>
           </svg>
           <span>使用說明</span>
-          <span class="guide-first-badge" id="guideFirstBadge" hidden>首次必看</span>
+          <span class="guide-first-badge" id="guideFirstBadge">首次必看</span>
         </button>
         <button type="button" class="btn btn-secondary" id="btnOpenDataModal" title="設定 Google Sheets GAS API 同步來源">
           <svg class="btn-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -489,35 +489,94 @@
           <p>由於本工具會自動將上次輸入的級分、篩選、探索測驗與志願暫存於本機瀏覽器，每次開始新的試算前，建議先重設資料再輸入（若需保留先前的志願紀錄，請先使用「匯出備份」）。</p>
         </div>
 
-        <h3 class="guide-section-title">快速上手 4 步驟</h3>
+        <h3 class="guide-section-title">圖解快速上手 4 步驟（點圖可放大檢視）</h3>
         <ol class="guide-steps">
           <li class="guide-step">
-            <span class="guide-step-num" aria-hidden="true">1</span>
-            <div>
-              <strong>輸入學測級分與英聽</strong>
-              <p>於「學測六科級分與英聽等級」選擇分數（沒考的科目選「未考」），也可先點「示範：自然組／社會組」試算；調整後所有校系落點會即時更新。</p>
+            <div class="guide-step-head">
+              <span class="guide-step-num" aria-hidden="true">1</span>
+              <div>
+                <strong>輸入學測級分與英聽</strong>
+                <p>於「學測六科級分與英聽等級」選擇分數（沒考的科目選「未考」），也可先點「示範：自然組／社會組」試算；調整後所有校系落點會即時更新。</p>
+              </div>
             </div>
+            <figure class="guide-figure">
+              <button type="button" class="guide-img-btn" data-zoom-img="assets/guide-step1-scores.webp" data-zoom-alt="步驟 1 實景操作圖解：輸入學測級分與英聽">
+                <img src="assets/guide-step1-scores.webp" alt="學測六科級分與英聽輸入區示意圖，標註 ① 級分下拉選單與 ② 示範及重設按鈕" loading="lazy">
+                <span class="guide-zoom-hint" aria-hidden="true">點擊放大</span>
+              </button>
+              <figcaption class="guide-callouts">
+                <span><em class="co-dot is-ink">1</em> 選擇六科級分與英聽（沒考選「未考」）</span>
+                <span><em class="co-dot is-gold">2</em> 示範組一鍵試算，或點「重設」清空</span>
+              </figcaption>
+            </figure>
           </li>
+
           <li class="guide-step">
-            <span class="guide-step-num" aria-hidden="true">2</span>
-            <div>
-              <strong>篩選目標校系</strong>
-              <p>可輸入「包含／排除關鍵字」（空格分隔多詞，支援台／臺），並點選公私立、地區與學群標籤。標籤支援<strong>三態（保留 → 扣除 → 取消）</strong>、<strong>連續保留 ✓</strong> 與<strong>連續扣除 ✕</strong> 三種模式；手機版請點底部「篩選條件」按鈕。</p>
+            <div class="guide-step-head">
+              <span class="guide-step-num" aria-hidden="true">2</span>
+              <div>
+                <strong>探索方向與篩選目標校系</strong>
+                <p>可輸入「包含／排除關鍵字」（空格分隔多詞，支援台／臺），並點選公私立、地區與學群標籤。標籤支援<strong>三態（保留 → 扣除 → 取消）</strong>、<strong>連續保留 ✓</strong> 與<strong>連續扣除 ✕</strong> 三種模式；手機版請點底部「篩選條件」按鈕。</p>
+              </div>
             </div>
+            <figure class="guide-figure">
+              <button type="button" class="guide-img-btn" data-zoom-img="assets/guide-step2-filter.webp" data-zoom-alt="步驟 2 實景操作圖解：探索導航與篩選條件">
+                <img src="assets/guide-step2-filter.webp" alt="探索導航與桌機篩選條件區示意圖，標註 ① 探索導航、② 三態模式、③ 特殊身分組與 ④ 已套用條件列" loading="lazy">
+                <span class="guide-zoom-hint" aria-hidden="true">點擊放大</span>
+              </button>
+              <figcaption class="guide-callouts">
+                <span><em class="co-dot is-gold">1</em> 探索導航：帶入輔導室測驗找方向</span>
+                <span><em class="co-dot is-ink">2</em> 標籤點選模式（三態／保留／扣除）</span>
+                <span><em class="co-dot is-brick">3</em> 特殊身分組（一般生可設隱藏）</span>
+                <span><em class="co-dot is-green">4</em> 已套用條件列（收合時仍可單項取消）</span>
+              </figcaption>
+            </figure>
           </li>
+
           <li class="guide-step">
-            <span class="guide-step-num" aria-hidden="true">3</span>
-            <div>
-              <strong>判讀落點與查看明細</strong>
-              <p>切換上方分頁快速檢視各落點層級；展開卡片「逐關換算明細與歷年對照」可了解難度平移與瓶頸科目，點擊「科系詳情」可查看白話百科與分組比較。</p>
+            <div class="guide-step-head">
+              <span class="guide-step-num" aria-hidden="true">3</span>
+              <div>
+                <strong>判讀落點與查看明細</strong>
+                <p>切換上方分頁快速檢視各落點層級；展開卡片「逐關換算明細與歷年對照」可了解難度平移與瓶頸科目，點擊「科系詳情」可查看白話百科與分組比較。</p>
+              </div>
             </div>
+            <figure class="guide-figure">
+              <button type="button" class="guide-img-btn" data-zoom-img="assets/guide-step3-card.webp" data-zoom-alt="步驟 3 實景操作圖解：落點分頁與校系卡片">
+                <img src="assets/guide-step3-card.webp" alt="落點分頁與校系卡片示意圖，標註 ① 落點分頁、② 科系詳情、③ 加入志願與 ④ 展開換算明細" loading="lazy">
+                <span class="guide-zoom-hint" aria-hidden="true">點擊放大</span>
+              </button>
+              <figcaption class="guide-callouts">
+                <span><em class="co-dot is-ink">1</em> 切換夢幻／穩健／保底／異動分頁</span>
+                <span><em class="co-dot is-green">2</em> 開啟白話科系詳情與分組比較</span>
+                <span><em class="co-dot is-gold">3</em> 加入右側 6 志願試排</span>
+                <span><em class="co-dot is-blue">4</em> 展開歷年逐關換算明細</span>
+              </figcaption>
+            </figure>
           </li>
-          <li class="guide-step">
-            <span class="guide-step-num" aria-hidden="true">4</span>
-            <div>
-              <strong>排定 6 志願與列印報告</strong>
-              <p>點選「+ 加入志願」（最多 6 個），於右側（手機點底部「我的志願」）使用「推薦排序」與二階撞期檢查，完成後點右上角「列印報告」即可另存 A4 PDF。</p>
+
+          <li class="guide-step guide-step-split">
+            <div class="guide-step-split-text">
+              <div class="guide-step-head">
+                <span class="guide-step-num" aria-hidden="true">4</span>
+                <div>
+                  <strong>排定 6 志願與列印報告</strong>
+                  <p>點選「+ 加入志願」（最多 6 個），於右側（手機點底部「我的志願」）使用「推薦排序」與二階撞期檢查，完成後點右上角「列印報告」即可另存 A4 PDF。</p>
+                </div>
+              </div>
+              <div class="guide-callouts guide-callouts-stack">
+                <span><em class="co-dot is-gold">1</em> 「推薦排序」依門檻高→低快速整理</span>
+                <span><em class="co-dot is-brick">2</em> 自動評估組合健康度與探索吻合分佈</span>
+                <span><em class="co-dot is-green">3</em> 自動偵測二階撞期、互斥與時間軸</span>
+              </div>
+              <p class="guide-step-tip">💡 右圖可點擊放大檢視；確認無誤後，點右上角白色「列印報告」即可產生完整 A4 分析報告。</p>
             </div>
+            <figure class="guide-figure guide-figure-portrait">
+              <button type="button" class="guide-img-btn" data-zoom-img="assets/guide-step4-wishlist.webp" data-zoom-alt="步驟 4 實景操作圖解：6 志願排序與撞期檢查面板">
+                <img src="assets/guide-step4-wishlist.webp" alt="右側 6 志願排序與二階撞期檢查面板示意圖，標註 ① 推薦排序、② 組合健康度與探索分佈、③ 二階撞期時間軸" loading="lazy">
+                <span class="guide-zoom-hint" aria-hidden="true">點擊放大</span>
+              </button>
+            </figure>
           </li>
         </ol>
 
@@ -589,6 +648,19 @@
         <button type="button" class="btn btn-ghost" id="btnUseSampleData">切回內建範本</button>
         <button type="button" class="btn btn-secondary" id="btnForceSyncGas">強制重新抓取</button>
         <button type="button" class="btn btn-primary" id="btnSaveAndSyncGas">儲存並同步</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 使用說明圖解放大檢視 Lightbox -->
+  <div class="lightbox-backdrop no-print" id="guideLightboxBackdrop" hidden role="dialog" aria-modal="true" aria-label="操作圖解放大檢視">
+    <div class="lightbox-frame">
+      <div class="lightbox-bar">
+        <span id="guideLightboxCaption">操作圖解</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnCloseLightbox">關閉（Esc）</button>
+      </div>
+      <div class="lightbox-scroll">
+        <img id="guideLightboxImg" src="" alt="">
       </div>
     </div>
   </div>

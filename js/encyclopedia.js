@@ -72,6 +72,12 @@
     return out;
   }
 
+  function getChunkCacheVersion() {
+    var dataMeta = (NS.SAMPLE_DATA && NS.SAMPLE_DATA.meta) || {};
+    var idxMeta = (NS.ENCYCLOPEDIA_INDEX && NS.ENCYCLOPEDIA_INDEX.meta) || {};
+    return String(dataMeta.data_version || idxMeta.version || idxMeta.updated_at || '20270101');
+  }
+
   function loadChunk(chunkName) {
     if (chunkCache[chunkName]) {
       return Promise.resolve(chunkCache[chunkName]);
@@ -82,7 +88,8 @@
 
     chunkLoading[chunkName] = new Promise(function (resolve, reject) {
       var script = document.createElement('script');
-      script.src = BASE_PREFIX + 'data/encyclopedia/chunks/' + encodeURIComponent(chunkName) + '.js';
+      var ver = getChunkCacheVersion();
+      script.src = BASE_PREFIX + 'data/encyclopedia/chunks/' + encodeURIComponent(chunkName) + '.js?v=' + encodeURIComponent(ver);
       script.async = true;
       script.onload = function () {
         delete chunkLoading[chunkName];

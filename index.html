@@ -7,14 +7,11 @@
   <meta name="theme-color" content="#1a2a4a">
   <meta name="apple-mobile-web-app-title" content="116 落點排序">
   <title>116 申請入學｜一階落點預測與志願排序</title>
-  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
-  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
-  <link rel="manifest" href="./site.webmanifest">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=20270101">
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png?v=20270101">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=20270101">
+  <link rel="manifest" href="./site.webmanifest?v=20270101">
+  <link rel="stylesheet" href="css/styles.css?v=20270101">
 </head>
 <body>
   <header class="site-header no-print">
@@ -42,14 +39,6 @@
           </svg>
           <span>使用說明</span>
           <span class="guide-first-badge" id="guideFirstBadge">首次必看</span>
-        </button>
-        <button type="button" class="btn btn-secondary" id="btnOpenDataModal" title="設定 Google Sheets GAS API 同步來源">
-          <svg class="btn-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <ellipse cx="12" cy="5" rx="8" ry="3"/>
-            <path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/>
-            <path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>
-          </svg>
-          資料來源設定
         </button>
         <button type="button" class="btn btn-ghost" id="btnExportBackup" title="匯出個人成績與志願備份 JSON">
           <svg class="btn-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -96,7 +85,10 @@
       <section class="card score-section" aria-labelledby="scoreSectionTitle">
         <div class="section-head">
           <div>
-            <h2 id="scoreSectionTitle" class="section-title">學測六科級分與英聽等級</h2>
+            <div class="section-title-row">
+              <h2 id="scoreSectionTitle" class="section-title">學測六科級分與英聽等級</h2>
+              <span class="demo-score-pill no-print" id="demoScorePill" hidden>目前為示範成績，請直接改選你的級分</span>
+            </div>
             <p class="section-desc">個人級分僅暫存於本機瀏覽器，不會上傳至任何伺服器。調整後即時重算所有校系落點。</p>
           </div>
           <div class="preset-actions no-print">
@@ -276,7 +268,7 @@
       <!-- 結果分頁與清單 -->
       <section class="results-section" aria-label="落點預測結果">
         <div class="tabs-bar no-print" role="tablist" id="tierTabs">
-          <button type="button" class="tab-btn is-active" role="tab" data-tab="all">全部建議 <span class="tab-count" id="tabCountAll">0</span></button>
+          <button type="button" class="tab-btn is-active" role="tab" data-tab="all" title="預設顯示夢幻、穩健、保底與制度異動（不含高風險／未過檢定）">全部建議 <span class="tab-count" id="tabCountAll">0</span></button>
           <button type="button" class="tab-btn" role="tab" data-tab="dream">🟠 夢幻衝刺 <span class="tab-count" id="tabCountDream">0</span></button>
           <button type="button" class="tab-btn" role="tab" data-tab="stable">🔵 穩健落點 <span class="tab-count" id="tabCountStable">0</span></button>
           <button type="button" class="tab-btn" role="tab" data-tab="safe">🟢 安全保底 <span class="tab-count" id="tabCountSafe">0</span></button>
@@ -285,19 +277,22 @@
         </div>
 
         <div class="results-meta no-print">
-          <div class="results-meta-left">
-            <span id="resultsCountLabel">共 0 個校系</span>
-            <span class="results-hint">提示：展開卡片「逐關換算明細」可查看年度難度平移與超額篩選判斷</span>
+          <div class="results-meta-top">
+            <div class="results-meta-left">
+              <span id="resultsCountLabel">共 0 個校系</span>
+              <span class="results-formula-hint" id="resultsFormulaHint" title="「全部建議」預設不含高風險／未過檢定；「含制度異動」與前三層級（夢幻／穩健／保底）可能重疊計算，因此各分頁相加不會等於全部校系數。"></span>
+            </div>
+            <label class="sort-control" for="resultsSortSelect">
+              <span class="sort-label">排序方式</span>
+              <select id="resultsSortSelect" class="sort-select">
+                <option value="smart">智慧排序（門檻高→低／不浪費分數）</option>
+                <option value="difficulty">入學門檻：由高到低</option>
+                <option value="margin">錄取把握：由高到低</option>
+                <option value="exam_date">二階日期：由早到晚</option>
+              </select>
+            </label>
           </div>
-          <label class="sort-control" for="resultsSortSelect">
-            <span class="sort-label">排序方式</span>
-            <select id="resultsSortSelect" class="sort-select">
-              <option value="smart">智慧排序（門檻高→低／不浪費分數）</option>
-              <option value="difficulty">入學門檻：由高到低</option>
-              <option value="margin">錄取把握：由高到低</option>
-              <option value="exam_date">二階日期：由早到晚</option>
-            </select>
-          </label>
+          <p class="results-hint">提示：展開卡片「逐關換算明細」可查看年度難度平移與超額篩選判斷</p>
         </div>
 
         <div class="change-dir-bar no-print" id="changeDirBar" role="group" aria-label="制度異動方向篩選" hidden>
@@ -318,7 +313,7 @@
         <summary>預測邏輯與制度異動判定說明</summary>
         <div class="method-notes-body">
           <ol>
-            <li><strong>年度難度平移換算</strong>：將 116 級分對應至區間中位累計百分比，再以線性內插反查歷年（115／114／113）等效級分；若資料庫含官方多科組合累計表（如 <code>國+英+數A+自</code>）則優先直接查表。</li>
+            <li><strong>年度難度平移換算</strong>：將 116 級分對應至區間中位累計百分比，再以線性內插反查歷年（目前內建 115 單年基準，未來擴充多年度後自動啟用權重）等效級分；若資料庫含官方多科組合累計表（如 <code>國+英+數A+自</code>）則優先直接查表。</li>
             <li><strong>檢定標準過濾</strong>：先檢核 116 學測五標與英聽等級，任一科未達標即判定為「未過檢定」。</li>
             <li><strong>倍率由大到小逐關比對（木桶效應）</strong>：逐關計算標準化安全邊際 <code>(等效級分 − 歷年門檻) / √科數</code>，取最弱瓶頸關卡作為該年度表現。</li>
             <li><strong>超額篩選修正</strong>：若歷年最後一關曾啟動超額篩選且使用者邊際接近門檻，額外檢查超額項目；未過時扣減安全邊際並標示提醒。</li>
@@ -633,9 +628,9 @@
 
         <h3 class="guide-section-title">表頭其他按鈕功能</h3>
         <ul class="guide-tools-list">
-          <li><strong>資料來源設定</strong>：預設使用內建 116 公開資料包；若你有自建 Google Sheets + GAS，可貼上網址同步最新校系與五標。</li>
+          <li><strong>資料來源設定（進階／管理者）</strong>：位於網頁最下方頁尾。預設已內建 116 公開資料包，一般考生免設定；若有自建 Google Sheets + GAS，可於此貼上網址同步。</li>
           <li><strong>匯出備份／匯入</strong>：將成績、篩選條件與 6 志願下載成 <code>.json</code> 檔，方便跨電腦或手機還原。</li>
-          <li><strong>列印報告</strong>：會先自動預載志願校系的百科內容，再產生排版完整的 A4 分析報告（建議代替直接按 <code>Ctrl+P</code>）。</li>
+          <li><strong>列印報告</strong>：會先自動預載志願校系的百科內容，再產生排版完整的 A4 分析報告（建議代替直接按 <code>Ctrl+P</code>）。另存或分享 PDF 前，建議在列印設定取消勾選「<strong>頁首與頁尾</strong>」，以免印出本機檔案路徑。</li>
         </ul>
 
         <details class="guide-tips-details">
@@ -723,18 +718,28 @@
     </div>
   </div>
 
+  <!-- 低調頁尾：隱私聲明與進階資料來源設定入口 -->
+  <footer class="site-footer no-print">
+    <div class="container site-footer-inner">
+      <p class="site-footer-note">本系統純離線運作，所有級分與志願僅暫存於本機瀏覽器，不會上傳至任何伺服器。最終規定請以大學甄選入學委員會 116 正式簡章為準。</p>
+      <div class="site-footer-links">
+        <button type="button" class="footer-link-btn" id="btnOpenDataModal" title="設定 Google Sheets GAS API 同步來源（一般考生免設定）">資料來源設定（進階／管理者）</button>
+      </div>
+    </div>
+  </footer>
+
   <!-- 非阻斷式 Toast 容器 -->
   <div class="toast-container no-print" id="toastContainer" aria-live="polite"></div>
 
   <!-- 經典 script defer 依序載入，完整支援本機 file:// 直接雙擊開啟 -->
-  <script defer src="data/sample-data.js"></script>
-  <script defer src="data/encyclopedia/index.js"></script>
-  <script defer src="js/encyclopedia.js"></script>
-  <script defer src="js/engine.js"></script>
-  <script defer src="js/special-tracks.js"></script>
-  <script defer src="js/exploration.js"></script>
-  <script defer src="js/wishlist.js"></script>
-  <script defer src="js/storage.js"></script>
-  <script defer src="js/app.js"></script>
+  <script defer src="data/sample-data.js?v=20270101"></script>
+  <script defer src="data/encyclopedia/index.js?v=20270101"></script>
+  <script defer src="js/encyclopedia.js?v=20270101"></script>
+  <script defer src="js/engine.js?v=20270101"></script>
+  <script defer src="js/special-tracks.js?v=20270101"></script>
+  <script defer src="js/exploration.js?v=20270101"></script>
+  <script defer src="js/wishlist.js?v=20270101"></script>
+  <script defer src="js/storage.js?v=20270101"></script>
+  <script defer src="js/app.js?v=20270101"></script>
 </body>
 </html>

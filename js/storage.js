@@ -95,7 +95,7 @@
       regionsInclude: rgInc,
       regionsExclude: rgExc,
       onlyChanged: !!f.onlyChanged,
-      changeDirection: (['favorable', 'strict', 'structural'].indexOf(f.changeDirection) !== -1) ? f.changeDirection : '',
+      changeDirection: (['favorable', 'strict', 'mixed', 'neutral', 'structural'].indexOf(f.changeDirection) !== -1) ? f.changeDirection : '',
       onlyNoExam: !!f.onlyNoExam,
       specialTrackMode: stMode,
       showHidden: !!f.showHidden
@@ -225,12 +225,60 @@
     localStorage.removeItem(KEYS.CACHED_DATA);
   }
 
+  var lastOutdatedGasInfo = null;
+
+  /**
+   * 比較兩個 data_version 字串（優先比較開頭 YYYY-MM-DD 日期，再比對 vN 數字與字典序）
+   * 回傳：> 0 表示 a 較新；< 0 表示 a 較舊；0 表示相同
+   */
+  function compareDataVersions(verA, verB) {
+    var a = String(verA || '').trim();
+    var b = String(verB || '').trim();
+    if (a === b) return 0;
+    if (!a) return -1;
+    if (!b) return 1;
+
+    var da = a.match(/^(\d{4}-\d{2}-\d{2})/);
+    var db = b.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (da && db) {
+      if (da[1] !== db[1]) return da[1] > db[1] ? 1 : -1;
+      var va = a.match(/v(\d+)\s*$/i);
+      var vb = b.match(/v(\d+)\s*$/i);
+      if (va && vb && Number(va[1]) !== Number(vb[1])) {
+        return Number(va[1]) > Number(vb[1]) ? 1 : -1;
+      }
+    }
+    return a.localeCompare(b);
+  }
+
+  function isDatasetOutdated(candidate, bundled) {
+    if (!candidate || !bundled) return false;
+    var cVer = (candidate.meta && candidate.meta.data_version) || '';
+    var bVer = (bundled.meta && bundled.meta.data_version) || '';
+    if (!bVer) return false;
+    if (!cVer) return true;
+    return compareDataVersions(cVer, bVer) < 0;
+  }
+
+  function getOutdatedGasCacheInfo() {
+    return lastOutdatedGasInfo;
+  }
+
   function getInitialDataset() {
+    lastOutdatedGasInfo = null;
     var cached = loadCachedDataset();
+    var bundled = NS.SAMPLE_DATA;
     if (cached && getGasUrl()) {
+      if (isDatasetOutdated(cached, bundled)) {
+        lastOutdatedGasInfo = {
+          cachedVersion: (cached.meta && cached.meta.data_version) || '未標記版本',
+          bundledVersion: (bundled && bundled.meta && bundled.meta.data_version) || '最新版'
+        };
+        return bundled;
+      }
       return cached;
     }
-    return NS.SAMPLE_DATA;
+    return bundled;
   }
 
   /**
@@ -330,12 +378,15 @@
           return;
         }
         var def = getDefaultState();
+        var validSorts = ['smart', 'difficulty', 'margin', 'exam_date'];
+        var sortBy = (typeof state.sortBy === 'string' && validSorts.indexOf(state.sortBy) !== -1) ? state.sortBy : def.sortBy;
         var merged = {
           scores: Object.assign({}, def.scores, state.scores),
           englishListening: typeof state.englishListening === 'string' ? state.englishListening : def.englishListening,
           filters: normalizeFilters(state.filters),
           exploration: normalizeExplorationSafe(state.exploration),
           activeTab: typeof state.activeTab === 'string' ? state.activeTab : def.activeTab,
+          sortBy: sortBy,
           wishlistCodes: Array.isArray(state.wishlistCodes) ? state.wishlistCodes.slice(0, 6) : []
         };
         saveState(merged);
@@ -361,6 +412,9 @@
     saveGasUrl: saveGasUrl,
     loadCachedDataset: loadCachedDataset,
     clearCachedDataset: clearCachedDataset,
+    compareDataVersions: compareDataVersions,
+    isDatasetOutdated: isDatasetOutdated,
+    getOutdatedGasCacheInfo: getOutdatedGasCacheInfo,
     getInitialDataset: getInitialDataset,
     fetchFromGas: fetchFromGas,
     exportBackup: exportBackup,

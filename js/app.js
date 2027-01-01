@@ -16,7 +16,10 @@
   var dataset = Storage.getInitialDataset();
   var state = Storage.loadState();
   var lastEval = null;
+  var lastEvalSignature = '';
+  var lastEvalDatasetRef = null;
   var evalByCode = {};
+  var GUIDE_SEEN_KEY = 'gsat116_guide_seen_session_v1';
   var confirmCallback = null;
   var PAGE_SIZE = 50;
   var visibleLimit = PAGE_SIZE;
@@ -41,6 +44,51 @@
       englishListening: 'B'
     }
   };
+  var isDemoScoreActive = false;
+
+  function matchesPreset(preset) {
+    if (!preset) return false;
+    var elMatch = (state.englishListening || '') === (preset.englishListening || '');
+    if (!elMatch) return false;
+    return Engine.SUBJECT_ORDER.every(function (subj) {
+      var cur = state.scores[subj];
+      var tar = preset.scores[subj];
+      return (cur === undefined ? null : cur) === (tar === undefined ? null : tar);
+    });
+  }
+
+  function renderDemoScorePill() {
+    var pill = el('demoScorePill');
+    if (pill) pill.hidden = !isDemoScoreActive;
+  }
+
+  function sanitizeProvenanceSources(sources) {
+    if (!Array.isArray(sources)) return [];
+    return sources
+      .map(function (s) {
+        return String(s || '')
+          .replace(/（[^）]*\.input\.json）/gi, '')
+          .replace(/\([^)]*\.input\.json\)/gi, '')
+          .replace(/（[^）]*\.json）/gi, '')
+          .replace(/\([^)]*\.json\)/gi, '')
+          .trim();
+      })
+      .filter(Boolean);
+  }
+
+  function formatMarginText(margin) {
+    if (margin === null || margin === undefined) return '—';
+    return '距門檻 ' + (margin >= 0 ? '+' : '') + margin + ' 級';
+  }
+
+  var MARGIN_TOOLTIP = '正數代表高於去年門檻、負數代表低於門檻（已依跨年難度平移與採計科數標準化）';
+
+  function formatConflictShortDate(dateStr) {
+    var raw = String(dateStr || '').trim();
+    if (!raw) return '';
+    var m = raw.match(/(\d{1,2}\/\d{1,2})/);
+    return m ? m[1] : raw.split(/[–~～-]/)[0].trim();
+  }
 
   function el(id) {
     return document.getElementById(id);
@@ -111,7 +159,7 @@
       var isProv = String(settings.gsat_116_provisional || '').toLowerCase() === 'true';
       provEl.hidden = !isProv;
       if (isProv) {
-        provEl.textContent = '註：116 學測尚未放榜，目前暫沿用 115 學年度大考中心正式五標與累計人數表作為試算基準；放榜後於 Google Sheets 更新 116 數據即可啟用跨年難度平移。';
+        provEl.textContent = '註：116 學測尚未放榜，目前暫沿用 115 學年度大考中心正式五標與累計人數表作為試算基準；正式放榜更新後將啟用 116 跨年換算。';
       }
     }
 
@@ -248,10 +296,12 @@
       var dirLabelMap = {
         favorable: '異動方向：利多變寬',
         strict: '異動方向：風險變嚴',
+        mixed: '異動方向：利弊互見',
+        neutral: '異動方向：微調／其他',
         structural: '異動方向：改科目／無歷年'
       };
       pills.push({
-        kind: f.changeDirection === 'strict' ? 'exc' : 'inc',
+        kind: f.changeDirection === 'strict' ? 'exc' : (f.changeDirection === 'neutral' ? 'kw' : 'inc'),
         dim: 'changeDirection',
         val: f.changeDirection,
         text: dirLabelMap[f.changeDirection] || f.changeDirection
@@ -556,6 +606,8 @@
       var sel = el('score_' + subj);
       sel.value = (state.scores[subj] === null || state.scores[subj] === undefined) ? '' : String(state.scores[subj]);
       sel.addEventListener('change', function () {
+        isDemoScoreActive = false;
+        renderDemoScorePill();
         state.scores[subj] = sel.value === '' ? null : Number(sel.value);
         Storage.saveState(state);
         recalculateAndRender();
@@ -565,6 +617,8 @@
     var elSel = el('score_el');
     elSel.value = state.englishListening || '';
     elSel.addEventListener('change', function () {
+      isDemoScoreActive = false;
+      renderDemoScorePill();
       state.englishListening = elSel.value;
       Storage.saveState(state);
       recalculateAndRender();
@@ -592,8 +646,11 @@
         parts.push('<span><strong>' + escapeHtml(subj) + '</strong> ' + val + ' 級分（前 ' + pct + '%）</span>');
       }
     });
+    var settings = (dataset && dataset.settings) || {};
+    var isProv = String(settings.gsat_116_provisional || '').toLowerCase() === 'true';
+    var pctTitle = lastEval.config.targetYear + ' 累計中位百分位' + (isProv ? '（暫用 115 基準）' : '') + '：';
     el('percentileSummary').innerHTML = parts.length > 0
-      ? '<span><strong>' + lastEval.config.targetYear + ' 累計中位百分位：</strong></span>' + parts.join('')
+      ? '<span><strong>' + escapeHtml(pctTitle) + '</strong></span>' + parts.join('')
       : '<span>請選擇至少一科已報考之學測級分開始試算。</span>';
   }
 
@@ -962,7 +1019,7 @@
         '<summary>展開逐關換算明細與歷年對照</summary>' +
         '<div class="dept-details-body">' +
           renderCriteriaVisualPanel(item.dept, item, { compact: false }) +
-          '<div class="criteria-tie-note"><strong>超額篩選比序：</strong>' + escapeHtml(item.dept.tie_breaker_order || '無／依簡章') + '</div>' +
+          '<div class="criteria-tie-note"><strong>超額篩選比序：</strong>' + escapeHtml(item.dept.tie_breaker_order || '依 116 簡章（主表未載明）') + '</div>' +
           histTables +
         '</div>' +
       '</details>'
@@ -975,6 +1032,12 @@
     el('resultsCountLabel').textContent = '共 ' + list.length + ' 個校系' +
       (list.length > shown.length ? '（目前顯示前 ' + shown.length + ' 筆）' : '');
 
+    var formulaHintEl = el('resultsFormulaHint');
+    if (formulaHintEl) {
+      formulaHintEl.textContent = state.filters.showHidden
+        ? '（已含高風險／未過 · 異動與前三層重疊計算）'
+        : '（不含高風險／未過 · 異動與前三層重疊計算）';
+    }
     var noExamBar = el('noExamReminderBar');
     if (noExamBar) noExamBar.hidden = !state.filters.onlyNoExam;
 
@@ -987,9 +1050,7 @@
       var d = item.dept;
       var inWish = state.wishlistCodes.indexOf(d.dept_code) !== -1;
       var wishIndex = inWish ? state.wishlistCodes.indexOf(d.dept_code) + 1 : 0;
-      var marginText = item.finalMargin === null
-        ? '—'
-        : ('邊際 ' + (item.finalMargin >= 0 ? '+' : '') + item.finalMargin);
+      var marginText = formatMarginText(item.finalMargin);
 
       var changeBadge = '';
       var changeBox = '';
@@ -1038,7 +1099,7 @@
                 '<span class="dept-school-code">#' + escapeHtml(d.dept_code) + '</span></h3>' +
             '</div>' +
             '<div class="dept-action-col no-print">' +
-              '<span class="margin-pill">' + marginText + '</span>' +
+              '<span class="margin-pill" title="' + MARGIN_TOOLTIP + '">' + marginText + '</span>' +
               '<div class="dept-card-actions-row">' +
                 '<button type="button" class="btn btn-ghost wishlist-toggle-btn" data-open-detail="' + escapeHtml(d.dept_code) + '" title="查看科系詳情、分組差異與未來職業">' +
                   (hasEncyc ? '<span class="encyc-dot" aria-hidden="true"></span>' : '') + '科系詳情' +
@@ -1110,11 +1171,11 @@
       case 'strict':
         return { cls: 'strict', icon: '↘', shortLabel: '風險變嚴', title: '風險變嚴提醒（門檻可能略升）' };
       case 'mixed':
-        return { cls: 'mixed', icon: '⇄', shortLabel: '增減互見', title: '條件增減互見提醒' };
+        return { cls: 'mixed', icon: '⇄', shortLabel: '利弊互見', title: '條件利弊互見提醒' };
       case 'structural':
         return { cls: 'blocking structural', icon: '◇', shortLabel: '改科目／無歷年', title: '改科目／無歷年（無法直接套用舊分數）' };
       default:
-        return { cls: 'neutral', icon: '△', shortLabel: '須核對簡章', title: '制度變動提醒（須核對簡章）' };
+        return { cls: 'neutral', icon: '△', shortLabel: '微調／其他', title: '制度微調提醒（須核對簡章）' };
     }
   }
 
@@ -1132,22 +1193,27 @@
     var cntAll = 0;
     var cntFav = 0;
     var cntStrict = 0;
+    var cntMixed = 0;
+    var cntNeutral = 0;
     var cntStruct = 0;
     filteredAll.forEach(function (it) {
       var ci = it.changeInfo;
       if (!ci || !ci.isChanged) return;
       cntAll += 1;
-      if (ci.isStructural) cntStruct += 1;
-      else {
-        if (ci.hasFavorable) cntFav += 1;
-        if (ci.hasStrict) cntStrict += 1;
-      }
+      var dir = ci.direction || (ci.isStructural ? 'structural' : 'neutral');
+      if (dir === 'structural') cntStruct += 1;
+      else if (dir === 'favorable') cntFav += 1;
+      else if (dir === 'strict') cntStrict += 1;
+      else if (dir === 'mixed') cntMixed += 1;
+      else cntNeutral += 1;
     });
 
     var buttons = [
       { key: '', cls: '', label: '全部異動', count: cntAll },
       { key: 'favorable', cls: 'favorable', label: '↗ 利多變寬', count: cntFav },
       { key: 'strict', cls: 'strict', label: '↘ 風險變嚴', count: cntStrict },
+      { key: 'mixed', cls: 'mixed', label: '⇄ 利弊互見', count: cntMixed },
+      { key: 'neutral', cls: 'neutral', label: '△ 微調／其他', count: cntNeutral },
       { key: 'structural', cls: 'structural', label: '◇ 改科目／無歷年', count: cntStruct }
     ];
 
@@ -1186,9 +1252,8 @@
       if (activeDir) {
         var ci = item.changeInfo;
         if (!ci || !ci.isChanged) return false;
-        if (activeDir === 'structural' && !ci.isStructural) return false;
-        if (activeDir === 'favorable' && (ci.isStructural || !ci.hasFavorable)) return false;
-        if (activeDir === 'strict' && (ci.isStructural || !ci.hasStrict)) return false;
+        var itemDir = ci.direction || (ci.isStructural ? 'structural' : 'neutral');
+        if (itemDir !== activeDir) return false;
       }
       switch (state.activeTab) {
         case 'dream': return item.tier === 'dream';
@@ -1208,6 +1273,18 @@
   }
 
   /* ---------- 6 志願排序與撞期檢查 ---------- */
+  function syncWishlistButtonsInPlace() {
+    var btns = document.querySelectorAll('[data-toggle-wish]');
+    btns.forEach(function (btn) {
+      var code = btn.getAttribute('data-toggle-wish');
+      var wIdx = state.wishlistCodes.indexOf(code);
+      var inWish = wIdx !== -1;
+      btn.classList.toggle('is-selected', inWish);
+      btn.classList.toggle('btn-secondary', !inWish);
+      btn.textContent = inWish ? ('✓ 已選志願 #' + (wIdx + 1)) : '+ 加入志願';
+    });
+  }
+
   function toggleWishlist(code) {
     var idx = state.wishlistCodes.indexOf(code);
     if (idx !== -1) {
@@ -1222,7 +1299,9 @@
       showToast('已加入志願清單（' + state.wishlistCodes.length + '/6）', 'success');
     }
     Storage.saveState(state);
-    recalculateAndRender();
+    // 原地更新按鈕與右側志願面板，避免重建左側列表造成頁面跳動或失去捲動位置
+    syncWishlistButtonsInPlace();
+    renderWishlistPanels();
   }
 
   function moveWishlistItem(idx, delta) {
@@ -1284,7 +1363,7 @@
 
     var alertsHtml = exclHtml;
     if (items.length < 2) {
-      alertsHtml += '<div class="conflict-ok">選擇 2 個以上志願後，自動檢查二階日期撞期與分組互斥。</div>';
+      alertsHtml += '<div class="conflict-neutral">選擇 2 個以上志願後，自動檢查二階日期撞期與分組互斥。</div>';
     } else if (conflictResult.conflicts.length === 0) {
       alertsHtml += '<div class="conflict-ok">✓ 目前志願之間無二階甄試撞期或重疊！</div>';
     } else {
@@ -1359,10 +1438,15 @@
       } else if (conflictResult.hardCount > 0 || exclAlerts.length > 0) {
         conflictBadge.hidden = false;
         conflictBadge.classList.add('is-danger');
+        var firstConflict = conflictResult.conflicts.find(function (c) { return c.level === 'hard' || c.level === 'soft'; });
+        var firstDate = firstConflict ? formatConflictShortDate(firstConflict.dateA) : '';
         if (totalConflicts > 0 && exclAlerts.length > 0) {
-          conflictBadge.textContent = '⚠ 撞期 ' + totalConflicts + '·互斥 ' + exclAlerts.length + ' · 查看 ↓';
+          var datePrefix = firstDate ? (firstDate + ' ') : '';
+          conflictBadge.textContent = '⚠ ' + datePrefix + (totalConflicts > 1 ? '等撞期(' + totalConflicts + ')' : '撞期') + '·互斥 ' + exclAlerts.length + ' · 查看 ↓';
         } else if (totalConflicts > 0) {
-          conflictBadge.textContent = '⚠ 撞期 ' + totalConflicts + ' · 查看 ↓';
+          conflictBadge.textContent = firstDate
+            ? ('⚠ ' + firstDate + (totalConflicts > 1 ? ' 等撞期 (' + totalConflicts + ')' : ' 撞期') + ' · 查看 ↓')
+            : ('⚠ 撞期 ' + totalConflicts + ' · 查看 ↓');
         } else {
           conflictBadge.textContent = '⚠ 互斥 ' + exclAlerts.length + ' · 查看 ↓';
         }
@@ -1370,7 +1454,11 @@
       } else {
         conflictBadge.hidden = false;
         conflictBadge.classList.add('is-warn');
-        conflictBadge.textContent = '⚠ 撞期 ' + totalConflicts + ' · 查看 ↓';
+        var firstWarnConflict = conflictResult.conflicts.find(function (c) { return c.level === 'hard' || c.level === 'soft'; });
+        var firstWarnDate = firstWarnConflict ? formatConflictShortDate(firstWarnConflict.dateA) : '';
+        conflictBadge.textContent = firstWarnDate
+          ? ('⚠ ' + firstWarnDate + (totalConflicts > 1 ? ' 等重疊 (' + totalConflicts + ')' : ' 重疊') + ' · 查看 ↓')
+          : ('⚠ 撞期 ' + totalConflicts + ' · 查看 ↓');
         conflictBadge.title = '點擊平滑捲動至二階撞期與時間軸';
       }
     }
@@ -1470,9 +1558,7 @@
     var item = entry.item;
     var d = item.dept;
     var detail = entry.detail;
-    var marginText = item.finalMargin === null
-      ? '—'
-      : ('邊際 ' + (item.finalMargin >= 0 ? '+' : '') + item.finalMargin);
+    var marginText = formatMarginText(item.finalMargin);
 
     var trustBadgeHtml = '';
     if (detail) {
@@ -1553,8 +1639,8 @@
       var prep = (detail.aptitude_and_prep && detail.aptitude_and_prep.high_school_prep) || [];
       var careers = detail.career_paths || [];
 
-      var cacUrl = (detail.official_links && detail.official_links.cac_detail_url) || Encyclopedia.buildOfficialCacUrl(d.dept_code);
-      var sourcesText = (detail.provenance && Array.isArray(detail.provenance.sources)) ? detail.provenance.sources.join('｜') : '';
+      var sourcesClean = sanitizeProvenanceSources(detail.provenance && detail.provenance.sources);
+      var sourcesText = sourcesClean.join('｜');
 
       bodyHtml =
         printSpecialCard +
@@ -1580,10 +1666,9 @@
         '<div class="print-provenance">' +
           '資料來源：' + escapeHtml(sourcesText || '依 116 官方簡章') +
           (detail.provenance && detail.provenance.updated_at ? ('｜最後更新：' + escapeHtml(detail.provenance.updated_at)) : '') +
-          (cacUrl ? ('｜分則：' + escapeHtml(cacUrl)) : '') +
+          '｜甄選會 116 官方簡章代碼：#' + escapeHtml(d.dept_code) +
         '</div>';
     } else {
-      var fallbackUrl = Encyclopedia.buildOfficialCacUrl(d.dept_code);
       var noticeMsg = entry.detailStatus === 'unloaded'
         ? '此校系百科分片尚未預載（直接使用瀏覽器 Ctrl+P 觸發）。如需完整課程、分組與職涯解析，請改點頁面右上角「列印報告」按鈕自動預載後列印。'
         : '此校系尚未建置白話百科內容，已先呈現 116 官方主表之名額、檢定、倍率與二階日期摘要。';
@@ -1594,7 +1679,7 @@
         '<div class="print-sub-block"><div class="print-sub-title">116 官方分則摘要</div>' +
           '<p class="print-fallback-text">招生名額：' + escapeHtml(formatQuotaText(d, item.changeInfo.quotaDiffPct)) +
           '｜二階日期：' + escapeHtml(formatExamDate(d)) +
-          (fallbackUrl ? ('<br>官方校系分則：' + escapeHtml(fallbackUrl)) : '') + '</p>' +
+          '<br>甄選會 116 官方簡章代碼：#' + escapeHtml(d.dept_code) + '</p>' +
         '</div>';
     }
 
@@ -1624,7 +1709,7 @@
         '</header>' +
         renderCriteriaVisualPanel(d, item, { compact: true }) +
         '<div class="print-fact-bar">' +
-          '<div><strong>超額比序：</strong>' + escapeHtml(d.tie_breaker_order || '無／依簡章') +
+          '<div><strong>超額比序：</strong>' + escapeHtml(d.tie_breaker_order || '依 116 簡章（主表未載明）') +
             '｜<strong>名額：</strong>' + escapeHtml(formatQuotaText(d, item.changeInfo.quotaDiffPct)) +
             '｜<strong>' + escapeHtml(formatThresholdSummary(item)) + '</strong>' +
             '｜<strong>落點瓶頸：</strong>' + escapeHtml(item.bottleneckSummary) + '</div>' +
@@ -1658,10 +1743,21 @@
       var item = en.item;
       var d = item.dept;
       var mText = item.finalMargin === null ? '—' : ((item.finalMargin >= 0 ? '+' : '') + item.finalMargin);
+      var sumEncEntry = Encyclopedia ? Encyclopedia.getIndexEntry(d.dept_code) : null;
+      var sumChangeTag = '';
+      if (item.changeInfo && item.changeInfo.isChanged) {
+        var sumDir = getChangeAlertMeta(item.changeInfo);
+        sumChangeTag = '<span class="change-dir-pill ' + sumDir.cls + '">' + sumDir.icon + ' ' + escapeHtml(sumDir.shortLabel) + '</span>';
+      }
+      var sumSpecialTag = renderSpecialTrackBadgeHtml(d, sumEncEntry);
+      var sumRiskTagsHtml = (sumChangeTag || sumSpecialTag)
+        ? '<div class="print-td-tags">' + sumChangeTag + sumSpecialTag + '</div>'
+        : '';
       return (
         '<tr>' +
           '<td class="col-rank">' + en.rank + '</td>' +
           '<td><strong>' + escapeHtml(d.school_name) + ' ' + escapeHtml(d.dept_name) + '</strong> <span class="dept-school-code">#' + escapeHtml(d.dept_code) + '</span>' +
+            sumRiskTagsHtml +
             '<div class="print-td-sub">' + escapeHtml(d.public_private) + ' · ' + escapeHtml(d.region) + ' · ' + escapeHtml(d.study_group) + '</div></td>' +
           '<td class="col-tier"><span class="tier-badge ' + item.tier + '">' + item.tierMeta.icon + ' ' + escapeHtml(item.tierMeta.short) + '</span></td>' +
           '<td><strong>' + escapeHtml(mText) + '</strong>' +
@@ -1687,7 +1783,7 @@
       alertsParts.push('<div class="conflict-alert exclusion"><strong>' + ex.icon + ' ' + escapeHtml(ex.label) + '：</strong>' + escapeHtml(ex.message) + '</div>');
     });
     if (report.total < 2) {
-      alertsParts.push('<div class="conflict-ok">目前僅選 1 個志願，無須比對同日撞期與互斥；加入 2 個以上志願後將自動檢核。</div>');
+      alertsParts.push('<div class="conflict-neutral">目前僅選 1 個志願，無須比對同日撞期與互斥；加入 2 個以上志願後將自動檢核。</div>');
     } else if (report.conflicts.length === 0) {
       alertsParts.push('<div class="conflict-ok">✓ 目前已選志願之間無二階甄試同日撞期或趕場重疊！</div>');
     } else {
@@ -1726,7 +1822,7 @@
         '<h2 class="print-section-title">三、各志願校系詳情解析（依志願 1～' + report.total + ' 依序呈現）</h2>' +
         '<div class="print-detail-list">' + detailCardsHtml + '</div>' +
       '</section>' +
-      '<p class="print-footer-note">本報告由「116 學年度大學申請入學落點預測與志願排序」離線產生，僅供個人升學模擬參考；最終檢定、倍率、分組限制與二階日期請以大學甄選入學委員會公告之 116 學年度正式簡章為準。</p>';
+      '<p class="print-footer-note">本報告由「116 學年度大學申請入學落點預測與志願排序」離線產生，僅供個人升學模擬參考；最終檢定、倍率、分組限制與二階日期請以大學甄選入學委員會公告之 116 學年度正式簡章為準。<br>列印小提醒：另存或分享 PDF 前，建議於列印設定取消勾選「頁首與頁尾」，避免印出本機檔案路徑。</p>';
 
     return report;
   }
@@ -1743,7 +1839,7 @@
     var printBtn = el('btnPrintReport');
     var failedCount = 0;
     if (printBtn) printBtn.disabled = true;
-    showToast('正在預載志願校系百科詳情，準備列印報告…', 'info');
+    showToast('正在預載志願校系百科詳情（列印設定建議取消勾選「頁首與頁尾」）…', 'info');
 
     var jobs = items.map(function (item) {
       var code = item.dept.dept_code;
@@ -1795,18 +1891,32 @@
     });
   }
 
-  /* ---------- 主重算 ---------- */
+  /* ---------- 主重算（含純 JS lastEval 快取：僅分數或資料包異動時才重跑 Engine.evaluateAll） ---------- */
+  function buildEvalSignature() {
+    var scoreKey = Engine.SUBJECT_ORDER.map(function (s) {
+      var v = state.scores[s];
+      return (v === null || v === undefined) ? '-' : String(v);
+    }).join(',');
+    var metaVer = (dataset && dataset.meta && dataset.meta.data_version) || '';
+    var deptLen = (dataset && dataset.departments && dataset.departments.length) || 0;
+    return metaVer + '|' + deptLen + '|' + scoreKey + '|' + (state.englishListening || '');
+  }
+
   function recalculateAndRender() {
-    lastEval = Engine.evaluateAll(
-      { scores: state.scores, englishListening: state.englishListening },
-      dataset
-    );
-    evalByCode = {};
-    lastEval.results.forEach(function (r) { evalByCode[r.deptCode] = r; });
+    var sig = buildEvalSignature();
+    if (!lastEval || lastEvalSignature !== sig || lastEvalDatasetRef !== dataset) {
+      lastEval = Engine.evaluateAll(
+        { scores: state.scores, englishListening: state.englishListening },
+        dataset
+      );
+      evalByCode = {};
+      lastEval.results.forEach(function (r) { evalByCode[r.deptCode] = r; });
+      lastEvalSignature = sig;
+      lastEvalDatasetRef = dataset;
+    }
 
     renderPercentileSummary();
-    var filteredAll = lastEval.results.filter(matchesFilters);
-    // 統計卡片與分頁數字先排除 changeDirection 篩選，避免切換「利多／風險／改科目」時主層級數字跳零
+    // 統計卡片與分頁數字先排除 changeDirection 篩選，避免切換方向篩選時主層級數字跳零
     var baseFilters = Object.assign({}, state.filters, { changeDirection: '' });
     var statsSource = lastEval.results.filter(function (it) {
       if (!Engine.matchesFilters(it, baseFilters)) return false;
@@ -2584,9 +2694,10 @@
         );
 
         // 資料來源與更新日期
+        var drawerSourcesClean = sanitizeProvenanceSources(detail.provenance && detail.provenance.sources);
         bodyParts.push(
           '<div class="provenance-meta">' +
-            '<strong>資料來源：</strong>' + escapeHtml(detail.provenance.sources.join('｜')) +
+            '<strong>資料來源：</strong>' + escapeHtml(drawerSourcesClean.join('｜') || '依 116 官方簡章') +
             '<br><strong>最後更新：</strong>' + escapeHtml(detail.provenance.updated_at) +
             (detail.provenance.notes ? '<br><strong>備註：</strong>' + escapeHtml(detail.provenance.notes) : '') +
           '</div>'
@@ -2653,6 +2764,8 @@
     el('btnPresetScience').addEventListener('click', function () {
       state.scores = Object.assign({}, PRESETS.science.scores);
       state.englishListening = PRESETS.science.englishListening;
+      isDemoScoreActive = true;
+      renderDemoScorePill();
       syncScoreControlsFromState();
       Storage.saveState(state);
       recalculateAndRender();
@@ -2662,6 +2775,8 @@
     el('btnPresetSocial').addEventListener('click', function () {
       state.scores = Object.assign({}, PRESETS.social.scores);
       state.englishListening = PRESETS.social.englishListening;
+      isDemoScoreActive = true;
+      renderDemoScorePill();
       syncScoreControlsFromState();
       Storage.saveState(state);
       recalculateAndRender();
@@ -2671,6 +2786,8 @@
     el('btnResetAll').addEventListener('click', function () {
       openConfirm('重設全部設定', '確定要將學測級分、篩選條件與 6 志願清單全部恢復為預設值嗎？', function () {
         state = Storage.getDefaultState();
+        isDemoScoreActive = true;
+        renderDemoScorePill();
         Storage.saveState(state);
         syncScoreControlsFromState();
         syncFilterControlsFromState();
@@ -2678,7 +2795,7 @@
         var sSel = el('resultsSortSelect');
         if (sSel) sSel.value = state.sortBy || 'smart';
         recalculateAndRender();
-        showToast('已重設為預設值', 'info');
+        showToast('已重設為預設示範值', 'info');
       });
     });
 
@@ -2715,8 +2832,12 @@
       Storage.importBackup(file)
         .then(function (merged) {
           state = merged;
+          isDemoScoreActive = matchesPreset(PRESETS.science) || matchesPreset(PRESETS.social);
+          renderDemoScorePill();
           syncScoreControlsFromState();
           syncFilterControlsFromState();
+          var sSel = el('resultsSortSelect');
+          if (sSel) sSel.value = state.sortBy || 'smart';
           renderExplorationPanel();
           recalculateAndRender();
           showToast('已成功匯入備份檔！', 'success');
@@ -2726,8 +2847,16 @@
         });
     });
 
-    // 使用說明 Modal（「首次必看」標記常駐顯示，方便公用電腦每位使用者辨識）
-    el('btnOpenGuide').addEventListener('click', function () {
+    // 使用說明 Modal（保留靜態「首次必看」標籤方便公用電腦辨識；點開後該分頁暫停呼吸動畫避免持續干擾）
+    var guideBtn = el('btnOpenGuide');
+    try {
+      if (guideBtn && sessionStorage.getItem(GUIDE_SEEN_KEY) === '1') {
+        guideBtn.classList.remove('is-first-visit');
+      }
+    } catch (_) {}
+    guideBtn.addEventListener('click', function () {
+      guideBtn.classList.remove('is-first-visit');
+      try { sessionStorage.setItem(GUIDE_SEEN_KEY, '1'); } catch (_) {}
       openModal('guideModalBackdrop');
       var gotItBtn = el('btnGuideGotIt');
       if (gotItBtn) gotItBtn.focus();
@@ -2786,6 +2915,8 @@
 
     function executeFullResetFromGuide() {
       state = Storage.getBlankState();
+      isDemoScoreActive = false;
+      renderDemoScorePill();
       Storage.saveState(state);
       visibleLimit = PAGE_SIZE;
       syncScoreControlsFromState();
@@ -2898,8 +3029,10 @@
   }
 
   function boot() {
+    isDemoScoreActive = matchesPreset(PRESETS.science) || matchesPreset(PRESETS.social);
     populateFilterOptions();
     renderScoreInputs();
+    renderDemoScorePill();
     syncFilterControlsFromState();
     bindFilterEvents();
     bindExplorationEvents();
@@ -2910,11 +3043,27 @@
     renderDataSourceHeader();
     recalculateAndRender();
 
+    // 若快取的 GAS 資料版本落後於內建資料包，溫和提示使用者
+    var outdatedInfo = Storage.getOutdatedGasCacheInfo && Storage.getOutdatedGasCacheInfo();
+    if (outdatedInfo) {
+      showToast(
+        '偵測到舊版快取（' + outdatedInfo.cachedVersion + '），已自動採用較新的內建資料包（' + outdatedInfo.bundledVersion + '）；如需更新外部來源，可於頁尾「資料來源設定」重新同步。',
+        'warn'
+      );
+    }
+
     // 若使用者先前已設定 GAS URL，背景靜默嘗試更新一次，失敗不打擾使用
     var savedUrl = Storage.getGasUrl();
     if (savedUrl) {
       Storage.fetchFromGas(savedUrl, false)
         .then(function (fresh) {
+          if (Storage.isDatasetOutdated && Storage.isDatasetOutdated(fresh, NS.SAMPLE_DATA)) {
+            showToast(
+              '雲端 GAS 資料版本（' + ((fresh.meta && fresh.meta.data_version) || '-') + '）落後於內建資料包，已保留較新內建資料；請於試算表更新後至頁尾「資料來源設定」重新同步。',
+              'warn'
+            );
+            return;
+          }
           dataset = fresh;
           populateFilterOptions();
           syncFilterControlsFromState();

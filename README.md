@@ -16,6 +16,7 @@
 ├── css/styles.css                       # 雙端響應式樣式與 A4 列印排版
 ├── js/
 │   ├── engine.js                        # 核心落點預測引擎（純函式、無 DOM 依賴）
+│   ├── history-compare.js               # 近三年（115／114／113）篩選標準純參照比對模組
 │   ├── special-tracks.js                # 特殊招生管道（扶弱／身分／公費／APCS）規則模組
 │   ├── exploration.js                   # 生涯探索導航（興趣代碼／性向／學系探索）模組
 │   ├── encyclopedia.js                  # 科系百科懶載入索引與分塊讀取模組
@@ -25,6 +26,7 @@
 ├── assets/                              # 網站圖標與使用說明圖解 WebP
 ├── data/
 │   ├── sample-data.js                   # 內建 116 官方公開資料包（全台 64 校、2,008 校系）
+│   ├── history-114-113.js               # 獨立 114／113 官方篩選標準與 CEEC 五標參照檔（納入發布包）
 │   └── encyclopedia/                    # 科系百科前端索引與分塊檔
 ├── gas/Code.gs                          # Google Apps Script 只讀 JSON API
 ├── templates/
@@ -32,6 +34,7 @@
 │   └── 116_大學申請入學資料庫_範本.xlsx    # 精簡 40 校系測試範本（結構參考）
 ├── tools/
 │   ├── fetch_real_116_data.py           # 抓取／重建真實 116 資料庫腳本
+│   ├── fetch_history_114_113.py         # 抓取／重建 CAC 114／113 官方篩選標準參照檔
 │   ├── build_template_and_sample.py     # 重建精簡 40 校系範本
 │   ├── convert_official_csv.py          # 官方 CSV/Excel 資料清洗轉檔工具
 │   └── pack_sync_zip.ps1                # 跨機同步一鍵打包腳本
@@ -122,4 +125,4 @@ python tools/build_template_and_sample.py
 
 ## 六、單元測試
 
-用瀏覽器開啟 `tests/engine-test.html`，即可自動執行 55 項核心演算法、官方規則、真實資料完整性與回歸測試（難度平移、官方組合表優先、檢定過濾、數A/數B 擇一達標、木桶效應、超額篩選、制度異動偵測與方向加總一致、更碼對照、二階撞期、推薦排序、備份 `sortBy` 保留、GAS 舊快取回退與 116 真實 2,008 校系資料庫檢核）。
+用瀏覽器開啟 `tests/engine-test.html`，即可自動執行 58 項核心演算法、官方規則、真實資料完整性、近三年歷年參照與回歸測試（難度平移、官方組合表優先、檢定過濾、數A/數B 擇一達標、木桶效應、超額篩選、制度異動偵測與方向加總一致、更碼對照、二階撞期、推薦排序、備份 `sortBy` 保留、GAS 舊快取回退、116 真實 2,008 校系資料庫檢核與 114/113 歷年參照比對）。

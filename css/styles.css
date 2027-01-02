@@ -5041,6 +5041,296 @@ a:focus-visible {
   color: var(--ink-700);
 }
 
+/* ---------- 14b 近三年官方篩選標準對照表（115／114／113） ---------- */
+.hy-compare-card {
+  flex-shrink: 0;
+  margin-top: 10px;
+  background: var(--paper-1);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.hy-compare-card.is-drawer {
+  margin-top: 4px;
+  margin-bottom: 12px;
+}
+
+.hy-compare-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 8px 12px;
+  background: var(--ink-50);
+  border-bottom: 1px solid var(--line);
+}
+
+.hy-compare-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-900);
+}
+
+.hy-compare-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.hy-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.hy-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.hy-table tr + tr th,
+.hy-table tr + tr td {
+  border-top: 1px solid var(--line);
+}
+
+.hy-table tr.is-baseline {
+  background: #fbf8f1;
+}
+
+.hy-table tr.is-missing {
+  background: #fafaf9;
+}
+
+.hy-col-year {
+  width: 112px;
+  min-width: 96px;
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+  background: var(--paper-2);
+  border-right: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.hy-yr-num {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink-900);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.hy-yr-role {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: 1px;
+}
+
+.hy-table tr.is-baseline .hy-yr-role {
+  color: var(--ink-700);
+}
+
+.hy-col-data {
+  padding: 8px 10px;
+  vertical-align: middle;
+}
+
+.hy-stages-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 6px;
+  line-height: 1.4;
+}
+
+.hy-stage-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--paper-2);
+  border: 1px solid var(--line-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hy-table tr.is-baseline .hy-stage-chip {
+  background: #fff;
+  border-color: #b7c2d6;
+}
+
+.hy-subj {
+  font-weight: 600;
+  color: var(--ink-900);
+}
+
+.hy-ratio {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.hy-eq {
+  margin: 0 2px;
+  color: var(--text-faint);
+}
+
+.hy-score {
+  font-weight: 800;
+  color: var(--ink-900);
+}
+
+.hy-arrow {
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+
+.hy-tie-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--dream-ink);
+  background: var(--dream-bg);
+  border: 1px solid var(--dream-border);
+  white-space: nowrap;
+}
+
+.hy-note-inline {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.hy-empty {
+  font-size: 12px;
+  color: var(--text-faint);
+  font-style: italic;
+}
+
+.hy-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+}
+
+.hy-flag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.hy-flag.is-diff {
+  color: var(--changed-ink);
+  background: var(--changed-bg);
+  border: 1px solid var(--changed-border);
+}
+
+.hy-flag.is-code {
+  color: var(--ink-700);
+  background: var(--ink-50);
+  border: 1px solid #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.hy-bm-bar {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--paper-2);
+}
+
+.hy-bm-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-700);
+  margin-bottom: 4px;
+}
+
+.hy-bm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.hy-bm-item {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.hy-bm-item.is-varied .hy-bm-subj {
+  color: var(--dream-ink);
+}
+
+.hy-bm-subj {
+  font-weight: 700;
+  color: var(--ink-900);
+}
+
+.hy-bm-seg.is-base {
+  font-weight: 700;
+  color: var(--ink-900);
+}
+
+.hy-bm-sep {
+  margin: 0 3px;
+  color: var(--text-faint);
+}
+
+.hy-footnote {
+  margin: 0;
+  padding: 5px 12px 7px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  background: var(--paper-1);
+  border-top: 1px dashed var(--line);
+}
+
+@media (max-width: 640px) {
+  .hy-col-year {
+    width: auto;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 6px 10px 3px;
+    border-right: none;
+    border-bottom: 1px dashed var(--line);
+  }
+  .hy-yr-role {
+    margin-top: 0;
+  }
+  .hy-table,
+  .hy-table tbody,
+  .hy-table tr,
+  .hy-table th,
+  .hy-table td {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .hy-col-data {
+    padding: 6px 10px 8px;
+  }
+  .hy-stage-chip {
+    white-space: normal;
+  }
+  .hy-bm-vals {
+    display: block;
+    margin-top: 1px;
+  }
+}
+
 /* ---------- 15 Responsive (Tablet & Mobile) ---------- */
 @media (max-width: 1080px) {
   .main-layout {
@@ -5993,6 +6283,26 @@ a:focus-visible {
     border-radius: 5px;
     margin: 5px 0 6px;
     font-size: 7.6pt;
+  }
+  .print-hy-ref {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 3.5px 8px;
+    margin: 3px 0 4px;
+    background: #ffffff !important;
+    border: 1px solid #6b7688;
+    border-left: 3px solid #1c2e4e;
+    border-radius: 4px;
+    font-size: 7.5pt;
+    line-height: 1.38;
+    color: #141c29;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    font-variant-numeric: tabular-nums;
+  }
+  .print-hy-line strong {
+    color: #141c29;
   }
   /* 列印版緊湊省墨雙層檢定／倍率卡片 */
   .criteria-panel.is-compact {

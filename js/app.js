@@ -7,6 +7,7 @@
 
   var NS = window.GSAT116;
   var Engine = NS.Engine;
+  var HistoryCompare = NS.HistoryCompare;
   var SpecialTracks = NS.SpecialTracks;
   var Exploration = NS.Exploration;
   var Wishlist = NS.Wishlist;
@@ -957,6 +958,124 @@
     );
   }
 
+  function renderThreeYearHistoryHtml(item, opts) {
+    if (!HistoryCompare || !item || !item.dept) return '';
+    var extra = window.GSAT_HISTORY_EXTRA || null;
+    var comp = HistoryCompare.buildThreeYearComparison(
+      item.dept,
+      item.yearDetails,
+      dataset ? dataset.benchmarks : [],
+      extra
+    );
+    var inDrawer = !!(opts && opts.inDrawer);
+
+    var rowsHtml = comp.rows.map(function (r) {
+      var stagesHtml = '';
+      if (!r.hasRecord) {
+        stagesHtml = '<span class="hy-empty">無對應紀錄（新設、改組或更名）</span>';
+      } else {
+        var chips = r.stages.map(function (st) {
+          var ratioTxt = (st.ratio !== null && st.ratio !== undefined && st.ratio !== '') ? ('(' + st.ratio + ')') : '';
+          return '<span class="hy-stage-chip">' +
+            '<span class="hy-subj">' + escapeHtml(st.subj_expr) + '</span>' +
+            (ratioTxt ? '<span class="hy-ratio">' + escapeHtml(ratioTxt) + '</span>' : '') +
+            '<span class="hy-eq">=</span>' +
+            '<strong class="hy-score">' + escapeHtml(String(st.cutoff_score)) + '</strong>' +
+          '</span>';
+        });
+        stagesHtml = '<div class="hy-stages-flow">' +
+          chips.join('<span class="hy-arrow" aria-hidden="true">→</span>') +
+          (r.tie ? '<span class="hy-tie-badge" title="該年度最後一關啟動同級分超額篩選">超篩 *</span>' : '') +
+          (r.note ? '<span class="hy-note-inline">' + escapeHtml(r.note) + '</span>' : '') +
+        '</div>';
+      }
+
+      var flags = [];
+      if (r.diffFrom116) {
+        flags.push('<span class="hy-flag is-diff">⚠ 採計與 116 不同</span>');
+      }
+      if (r.oldCode) {
+        flags.push('<span class="hy-flag is-code">原代碼 ' + escapeHtml(r.oldCode) + '</span>');
+      }
+      var flagsHtml = flags.length ? ('<div class="hy-flags">' + flags.join('') + '</div>') : '';
+
+      return (
+        '<tr class="' + (r.isBaseline ? 'is-baseline' : '') + (r.hasRecord ? '' : ' is-missing') + '">' +
+          '<th scope="row" class="hy-col-year">' +
+            '<span class="hy-yr-num">' + r.year + '</span>' +
+            '<span class="hy-yr-role">' + escapeHtml(r.roleLabel) + '</span>' +
+          '</th>' +
+          '<td class="hy-col-data">' + stagesHtml + flagsHtml + '</td>' +
+        '</tr>'
+      );
+    }).join('');
+
+    var benchItemsHtml = comp.benchmarksBar.map(function (b) {
+      var segs = [115, 114, 113].map(function (yr) {
+        var s = b.byYear[yr];
+        var txt = s ? (s.top + '/' + s.front + '/' + s.avg) : '—';
+        return '<span class="hy-bm-seg' + (yr === 115 ? ' is-base' : '') + '">' + yr + '(' + txt + ')</span>';
+      }).join('<span class="hy-bm-sep">｜</span>');
+      var vals = [115, 114, 113].map(function (yr) { return b.byYear[yr] ? b.byYear[yr].avg : null; }).filter(function (v) { return v !== null; });
+      var varied = vals.length >= 2 && (Math.max.apply(null, vals) - Math.min.apply(null, vals) >= 2);
+      return (
+        '<div class="hy-bm-item' + (varied ? ' is-varied' : '') + '">' +
+          '<span class="hy-bm-subj">' + escapeHtml(b.subject) + ' 頂/前/均：</span>' +
+          '<span class="hy-bm-vals">' + segs + '</span>' +
+        '</div>'
+      );
+    }).join('');
+
+    var benchBlockHtml = comp.benchmarksBar.length > 0
+      ? (
+        '<div class="hy-bm-bar" aria-label="該系採計科目三年五標參考">' +
+          '<div class="hy-bm-head">當年五標參考（判斷試題難易度，非直接扣分）</div>' +
+          '<div class="hy-bm-list">' + benchItemsHtml + '</div>' +
+        '</div>'
+      )
+      : '';
+
+    var wrapCls = 'hy-compare-card' + (inDrawer ? ' is-drawer' : '');
+    return (
+      '<section class="' + wrapCls + '" aria-label="近三年官方篩選標準對照">' +
+        '<div class="hy-compare-head">' +
+          '<span class="hy-compare-title">近三年官方篩選標準對照（115／114／113）</span>' +
+          '<span class="hy-compare-sub">純參照顯示・落點仍以 115 計算</span>' +
+        '</div>' +
+        '<div class="hy-table-wrap">' +
+          '<table class="hy-table">' +
+            '<tbody>' + rowsHtml + '</tbody>' +
+          '</table>' +
+        '</div>' +
+        benchBlockHtml +
+        '<p class="hy-footnote">註：資料來源為大學甄選入學委員會（CAC）與大考中心（CEEC）官方公告；標示「*」表示該年度啟動同級分超額篩選。</p>' +
+      '</section>'
+    );
+  }
+
+  function renderPrintHistoryRefHtml(item) {
+    if (!HistoryCompare || !item || !item.dept) return '';
+    var extra = window.GSAT_HISTORY_EXTRA || null;
+    var comp = HistoryCompare.buildThreeYearComparison(
+      item.dept,
+      item.yearDetails,
+      dataset ? dataset.benchmarks : [],
+      extra
+    );
+    var extraRows = comp.rows.filter(function (r) { return !r.isBaseline; });
+    var lines = extraRows.map(function (r) {
+      if (!r.hasRecord) return '';
+      var tags = [];
+      if (r.diffFrom116) tags.push('⚠採計與116不同');
+      if (r.oldCode) tags.push('原碼' + r.oldCode);
+      var tagTxt = tags.length ? (' [' + tags.join('・') + ']') : '';
+      return '<div class="print-hy-line"><strong>' + r.year + ' 篩選：</strong>' +
+        escapeHtml(r.compactText) + escapeHtml(tagTxt) + '</div>';
+    }).filter(Boolean);
+    if (!lines.length) return '';
+    return '<div class="print-hy-ref" aria-label="近兩年篩選參考">' + lines.join('') + '</div>';
+  }
+
   function buildDetailsHtml(item) {
     var histTables = item.yearDetails.map(function (yd) {
       var rows = yd.stages.map(function (st) {
@@ -1021,6 +1140,7 @@
           renderCriteriaVisualPanel(item.dept, item, { compact: false }) +
           '<div class="criteria-tie-note"><strong>超額篩選比序：</strong>' + escapeHtml(item.dept.tie_breaker_order || '依 116 簡章（主表未載明）') + '</div>' +
           histTables +
+          renderThreeYearHistoryHtml(item, { inDrawer: false }) +
         '</div>' +
       '</details>'
     );
@@ -1708,6 +1828,7 @@
           '</div>' +
         '</header>' +
         renderCriteriaVisualPanel(d, item, { compact: true }) +
+        renderPrintHistoryRefHtml(item) +
         '<div class="print-fact-bar">' +
           '<div><strong>超額比序：</strong>' + escapeHtml(d.tie_breaker_order || '依 116 簡章（主表未載明）') +
             '｜<strong>名額：</strong>' + escapeHtml(formatQuotaText(d, item.changeInfo.quotaDiffPct)) +
@@ -2560,7 +2681,7 @@
           el('deptDetailBody').innerHTML =
             (mainDept ? renderSpecialTrackCardHtml(mainDept, idxEntry, cacUrl) : '') +
             '<div class="drawer-notice needs_review"><strong>此校系尚未建置白話百科內容：</strong>目前先呈現 116 主表中的官方名額、檢定、倍率與二階日期摘要，完整修課與分組規定請點擊下方官方分則連結查閱。</div>' +
-            (mainDept ? renderCriteriaVisualPanel(mainDept, mainItem, { compact: false }) + buildDeptFactSummaryHtml(mainDept) : '<div class="empty-state">查無此代碼之主表資料。</div>');
+            (mainDept ? renderCriteriaVisualPanel(mainDept, mainItem, { compact: false }) + renderThreeYearHistoryHtml(mainItem, { inDrawer: true }) + buildDeptFactSummaryHtml(mainDept) : '<div class="empty-state">查無此代碼之主表資料。</div>');
           el('deptDetailFooter').innerHTML =
             (cacUrl ? '<a class="btn btn-primary btn-sm" href="' + escapeHtml(cacUrl) + '" target="_blank" rel="noopener noreferrer">開啟 116 官方校系分則 ↗</a>' : '<span></span>') +
             '<button type="button" class="btn btn-ghost btn-sm" id="btnFooterCloseDetail">關閉</button>';
@@ -2597,6 +2718,7 @@
         // 圖像化雙層卡片：學測成績檢定標準 × 篩選倍率（僅一般大學 116 主表校系顯示）
         if (!isTechDemo && mainDept) {
           bodyParts.push(renderCriteriaVisualPanel(mainDept, mainItem, { compact: false }));
+          bodyParts.push(renderThreeYearHistoryHtml(mainItem, { inDrawer: true }));
         }
 
         // 特殊資格提醒（整合百科與主表英聽／特殊標記）

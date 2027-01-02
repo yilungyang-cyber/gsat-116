@@ -7,11 +7,11 @@
   <meta name="theme-color" content="#1a2a4a">
   <meta name="apple-mobile-web-app-title" content="116 落點排序">
   <title>116 申請入學｜一階落點預測與志願排序</title>
-  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=20270101">
-  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png?v=20270101">
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=20270101">
-  <link rel="manifest" href="./site.webmanifest?v=20270101">
-  <link rel="stylesheet" href="css/styles.css?v=20270101">
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=20270102">
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png?v=20270102">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=20270102">
+  <link rel="manifest" href="./site.webmanifest?v=20270102">
+  <link rel="stylesheet" href="css/styles.css?v=20270102">
 </head>
 <body>
   <header class="site-header no-print">
@@ -292,7 +292,7 @@
               </select>
             </label>
           </div>
-          <p class="results-hint">提示：展開卡片「逐關換算明細」可查看年度難度平移與超額篩選判斷</p>
+          <p class="results-hint">提示：落點計算以 115 基準進行，展開卡片明細或點開「科系詳情」另提供 115／114／113 近三年官方篩選標準對照</p>
         </div>
 
         <div class="change-dir-bar no-print" id="changeDirBar" role="group" aria-label="制度異動方向篩選" hidden>
@@ -313,7 +313,7 @@
         <summary>預測邏輯與制度異動判定說明</summary>
         <div class="method-notes-body">
           <ol>
-            <li><strong>年度難度平移換算</strong>：將 116 級分對應至區間中位累計百分比，再以線性內插反查歷年（目前內建 115 單年基準，未來擴充多年度後自動啟用權重）等效級分；若資料庫含官方多科組合累計表（如 <code>國+英+數A+自</code>）則優先直接查表。</li>
+            <li><strong>年度難度平移換算</strong>：落點計算以 115 單年基準進行（未來擴充多年度後自動啟用權重）；將 116 級分對應至區間中位累計百分比，再以線性內插反查等效級分。展開明細與科系詳情另提供 <strong>115／114／113 近三年官方篩選標準對照</strong>與當年五標參考，不影響核心落點試算。</li>
             <li><strong>檢定標準過濾</strong>：先檢核 116 學測五標與英聽等級，任一科未達標即判定為「未過檢定」。</li>
             <li><strong>倍率由大到小逐關比對（木桶效應）</strong>：逐關計算標準化安全邊際 <code>(等效級分 − 歷年門檻) / √科數</code>，取最弱瓶頸關卡作為該年度表現。</li>
             <li><strong>超額篩選修正</strong>：若歷年最後一關曾啟動超額篩選且使用者邊際接近門檻，額外檢查超額項目；未過時扣減安全邊際並標示提醒。</li>
@@ -732,14 +732,16 @@
   <div class="toast-container no-print" id="toastContainer" aria-live="polite"></div>
 
   <!-- 經典 script defer 依序載入，完整支援本機 file:// 直接雙擊開啟 -->
-  <script defer src="data/sample-data.js?v=20270101"></script>
-  <script defer src="data/encyclopedia/index.js?v=20270101"></script>
-  <script defer src="js/encyclopedia.js?v=20270101"></script>
-  <script defer src="js/engine.js?v=20270101"></script>
-  <script defer src="js/special-tracks.js?v=20270101"></script>
-  <script defer src="js/exploration.js?v=20270101"></script>
-  <script defer src="js/wishlist.js?v=20270101"></script>
-  <script defer src="js/storage.js?v=20270101"></script>
-  <script defer src="js/app.js?v=20270101"></script>
+  <script defer src="data/sample-data.js?v=20270102"></script>
+  <script defer src="data/history-114-113.js?v=20270102"></script>
+  <script defer src="data/encyclopedia/index.js?v=20270102"></script>
+  <script defer src="js/encyclopedia.js?v=20270102"></script>
+  <script defer src="js/engine.js?v=20270102"></script>
+  <script defer src="js/history-compare.js?v=20270102"></script>
+  <script defer src="js/special-tracks.js?v=20270102"></script>
+  <script defer src="js/exploration.js?v=20270102"></script>
+  <script defer src="js/wishlist.js?v=20270102"></script>
+  <script defer src="js/storage.js?v=20270102"></script>
+  <script defer src="js/app.js?v=20270102"></script>
 </body>
 </html>
